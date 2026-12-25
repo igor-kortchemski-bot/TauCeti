@@ -27,8 +27,10 @@ exponent `n ≠ 0` and measurable `f` the identity reads `∫⁻ ‖f‖ₑ ^ n 
 (`TauCeti.lintegral_enorm_pow_eq_eLpNorm_pow`); for `n = 2` and `f` with values in `[0, ∞]` it
 reads `eLpNorm f 2 μ ^ 2 = ∫⁻ f ^ 2 ∂μ` (`TauCeti.eLpNorm_two_sq_eq_lintegral_sq`). For an
 almost everywhere strongly measurable `f` and `p ≠ 0, ∞` in `ℝ≥0∞`, the two sides agree
-(`MeasureTheory.lintegral_rpow_enorm_eq_eLpNorm_rpow`), so `∫⁻ ‖f‖ₑ ^ p ∂μ ≤ t ^ p` gives
-`eLpNorm f p μ ≤ t` (`MeasureTheory.eLpNorm_le_of_lintegral_rpow_le`). In particular a pointwise
+(`MeasureTheory.lintegral_rpow_enorm_eq_eLpNorm_rpow`, and
+`MeasureTheory.lintegral_rpow_eNorm_eq_eLpNorm_ofReal_rpow` for a real exponent), so
+`∫⁻ ‖f‖ₑ ^ p ∂μ ≤ t ^ p` gives `eLpNorm f p μ ≤ t`
+(`MeasureTheory.eLpNorm_le_of_lintegral_rpow_le`). In particular a pointwise
 bound `‖k x‖ ^ q ≤ t ^ (q - p) ‖f x‖ ^ p` with `t = ‖f‖_p` integrates to `‖k‖_q ≤ t`
 (`MeasureTheory.eLpNorm_le_of_rpow_le_rpow_mul`). For `p ≠ 0`, dividing by a constant `c`
 divides the seminorm by `c`: `eLpNorm (‖f‖ₑ / c) p μ = eLpNorm f p μ / c`
@@ -140,6 +142,13 @@ theorem lintegral_rpow_enorm_eq_eLpNorm_rpow {f : α → ε} {p : ℝ≥0∞} (h
     ∫⁻ x, ‖f x‖ₑ ^ p.toReal ∂μ = eLpNorm f p μ ^ p.toReal := by
   rw [eLpNorm_eq_eLpNorm' hp0 hp hf,
     lintegral_rpow_eNorm_eq_rpow_eLpNorm' (ENNReal.toReal_pos hp0 hp)]
+
+/-- For a real exponent `p > 0`, the integral of `‖f‖ₑ ^ p` is the `p`-th power of the `Lᵖ` seminorm
+of `f`. -/
+theorem lintegral_rpow_eNorm_eq_eLpNorm_ofReal_rpow {f : α → ε} {p : ℝ} (hp : 0 < p)
+    (hf : AEStronglyMeasurable f μ) : ∫⁻ x, ‖f x‖ₑ ^ p ∂μ = eLpNorm f (.ofReal p) μ ^ p := by
+  simpa only [ENNReal.toReal_ofReal hp.le] using
+    lintegral_rpow_enorm_eq_eLpNorm_rpow (ENNReal.ofReal_pos.2 hp).ne' ENNReal.ofReal_ne_top hf
 
 /-- If `∫ ‖k‖ ^ q ≤ t ^ q` then `‖k‖_q ≤ t`. -/
 theorem eLpNorm_le_of_lintegral_rpow_le {k : α → ε} {q : ℝ≥0∞} {t : ℝ≥0∞} (hq0 : q ≠ 0)

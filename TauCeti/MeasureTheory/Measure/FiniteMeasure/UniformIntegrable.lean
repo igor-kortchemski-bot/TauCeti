@@ -236,9 +236,8 @@ theorem tendsto_eLpNorm_of_bound {E : Type*} [SeminormedAddCommGroup E]
   have hgp (v : Ω) : (g v : ℝ≥0∞) = ‖G v‖ₑ ^ p := by
     rw [ENNReal.coe_rpow_of_nonneg _ hp.le, ← eNorm_eq_nnNorm]
   have hlint (ν : Measure Ω) {q : ℝ} (hq : 0 < q) :
-      ∫⁻ v, ‖G v‖ₑ ^ q ∂ν = eLpNorm G (.ofReal q) ν ^ q := by
-    simpa only [ENNReal.toReal_ofReal hq.le] using lintegral_rpow_enorm_eq_eLpNorm_rpow
-      (ENNReal.ofReal_pos.2 hq).ne' ENNReal.ofReal_ne_top hG.aestronglyMeasurable (μ := ν)
+      ∫⁻ v, ‖G v‖ₑ ^ q ∂ν = eLpNorm G (.ofReal q) ν ^ q :=
+    lintegral_rpow_eNorm_eq_eLpNorm_ofReal_rpow hq hG.aestronglyMeasurable
   have key := tendsto_lintegral_of_rpow_bound hg h ((lt_div_iff₀ hp).2 (by simpa using hpq))
     (C := M ^ q)
     (hM.mono fun i hi ↦ by

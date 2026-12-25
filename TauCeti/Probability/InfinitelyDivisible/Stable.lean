@@ -60,6 +60,8 @@ continuity.
 * `TauCeti.IsStableLawWithIndex.norm_charFun_rpow_mul`: `‖φ(r ^ (1 / α) t)‖ = ‖φ(t)‖ ^ r` for
   real `r ≥ 0`, where `φ` is the characteristic function of a stable law with index `α`.
 * `TauCeti.IsStableLawWithIndex.index_unique`: a law is stable with at most one index.
+* `TauCeti.IsStableLawWithIndex.map_mul_add`: the image of a stable law with index `α` under
+  `x ↦ a x + b`, `a ≠ 0`, is stable with index `α`.
 * `TauCeti.isStableLawWithIndex_two_gaussianReal`: a normal law with nonzero variance is stable
   with index `2`.
 * `TauCeti.isStableLawWithIndex_one_cauchyMeasure`: a Cauchy law with nonzero scale is stable
@@ -332,6 +334,27 @@ theorem IsStableLawWithIndex.index_unique {α' : ℝ} (h : IsStableLawWithIndex 
         (by simpa only [toMeasure_affineMap, Measure.coe_toProbabilityMeasure] using
           hb.symm.trans hb'))).1
   exact inv_injective ((Real.rpow_right_inj (by norm_num) (by norm_num)).1 heq)
+
+/-! ### Affine images -/
+
+/-- **Affine images.** If `X` has a stable law with index `α`, then so does `a X + b` for every
+`a ≠ 0`, of either sign, and every `b`. For `a = 0` the image is a point mass, which is not
+stable. -/
+theorem IsStableLawWithIndex.map_mul_add (h : IsStableLawWithIndex α μ)
+    {a : ℝ} (ha : a ≠ 0) (b : ℝ) : IsStableLawWithIndex α (μ.map fun x ↦ a * x + b) := by
+  have := h.isProbabilityMeasure
+  refine isStableLawWithIndex_iff.2 ⟨inferInstance, fun hd ↦ h.not_isDegenerate ?_,
+    fun n hn ↦ ?_⟩
+  · simpa using (isDegenerate_affineMap_iff μ.toProbabilityMeasure ha b).1 (by simpa using hd)
+  · obtain ⟨c, hc⟩ := h.exists_iidSumLaw_eq_map hn
+    have hsum := iidSumLaw_map_smul_add μ a b n
+    simp only [smul_eq_mul, nsmul_eq_mul] at hsum
+    refine ⟨a * c + (n - (n : ℝ) ^ α⁻¹) * b, ?_⟩
+    rw [hsum, hc, Measure.map_map (by fun_prop) (by fun_prop),
+      Measure.map_map (by fun_prop) (by fun_prop)]
+    congr 1 with x
+    simp only [Function.comp_apply]
+    ring
 
 /-! ### Examples -/
 
