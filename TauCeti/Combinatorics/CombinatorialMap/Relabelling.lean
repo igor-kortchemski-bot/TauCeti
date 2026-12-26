@@ -33,6 +33,8 @@ symmetry**. The type of darts can be infinite in this statement.
 
 * `TauCeti.CombinatorialMap.transport`: the map on `D'` obtained from a map on `D` through a
   bijection `D ≃ D'`.
+* `TauCeti.CombinatorialMap.transportEquiv`: transport along a bijection is an equivalence between
+  the maps on the two types of darts.
 * `TauCeti.CombinatorialMap.transportVertexEquiv`,
   `TauCeti.CombinatorialMap.transportEdgeEquiv`,
   `TauCeti.CombinatorialMap.transportFaceEquiv`: the bijections between the cells of `M` and those
@@ -111,6 +113,18 @@ theorem transport_transport (f : D' ≃ D'') :
 @[simp]
 theorem transport_inj {M M' : CombinatorialMap D} : M.transport e = M'.transport e ↔ M = M' :=
   ⟨fun h ↦ by simpa using congrArg (·.transport e.symm) h, fun h ↦ h ▸ rfl⟩
+
+/-- Transport along a bijection `e : D ≃ D'` is an equivalence between the maps on `D` and the
+maps on `D'`. -/
+def transportEquiv : CombinatorialMap D ≃ CombinatorialMap D' where
+  toFun M := M.transport e
+  invFun M := M.transport e.symm
+  left_inv M := by simp
+  right_inv M := by simp
+
+/-- The equivalence `transportEquiv` sends a map to its transport along `e`. -/
+@[simp]
+theorem transportEquiv_apply : transportEquiv e M = M.transport e := (rfl)
 
 /-! ### The cells of the transported map -/
 

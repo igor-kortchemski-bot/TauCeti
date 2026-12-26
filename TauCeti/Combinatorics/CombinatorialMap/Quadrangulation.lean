@@ -55,6 +55,8 @@ planar maps with `n` edges and rooted planar quadrangulations with `n` faces.
 * `TauCeti.CombinatorialMap.faceDegree_quadrangulation`: every face has degree `4`.
 * `TauCeti.CombinatorialMap.isQuadrangulation_quadrangulation`: the quadrangulation of a map is a
   quadrangulation.
+* `TauCeti.CombinatorialMap.isBipartite_quadrangulation`: the quadrangulation of a map is
+  bipartite.
 * `TauCeti.CombinatorialMap.eulerChar_quadrangulation`,
   `TauCeti.CombinatorialMap.isPlanar_quadrangulation_iff`: for finitely many darts, the
   quadrangulation has the Euler characteristic of the map, and it is planar iff the map is.
@@ -70,8 +72,8 @@ planar maps with `n` edges and rooted planar quadrangulations with `n` faces.
   `TauCeti.CombinatorialMap.RootedClass.quadrangulation_surjective`: sufficient conditions for the
   function on rooted classes to be injective and to be surjective.
 * `TauCeti.CombinatorialMap.RootedClass.quadrangulation_isPlanar_bijective`: for finitely many
-  darts, the rooted planar maps on `D` correspond to the rooted planar maps on `D × Bool` that have
-  faces of degree `4` and a proper two-colouring.
+  darts, the rooted planar maps on `D` correspond to the rooted planar quadrangulations on
+  `D × Bool`.
 
 ## References
 
@@ -403,6 +405,12 @@ theorem faceDegree_quadrangulation (x : D × Bool) : M.quadrangulation.faceDegre
 theorem isQuadrangulation_quadrangulation : M.quadrangulation.IsQuadrangulation :=
   isQuadrangulation_iff.2 (faceDegree_quadrangulation M)
 
+/-- **The quadrangulation of a map is bipartite.** -/
+@[simp]
+theorem isBipartite_quadrangulation : M.quadrangulation.IsBipartite :=
+  (isBipartite_iff_exists_dart_coloring (M := M.quadrangulation)).2
+    ⟨Prod.snd, by simp, by simp⟩
+
 /-! ### Connectedness, Euler characteristic and planarity -/
 
 /-- The quadrangulation is connected iff the map is. -/
@@ -602,16 +610,17 @@ theorem quadrangulation_surjective (hPQ : ∀ M, P M → Q M.quadrangulation)
     rw [quadrangulation_mk]; exact mk_eq_mk_iff.2 ⟨τ, hr, rfl⟩⟩
 
 /-- **Rooted planar maps and their quadrangulations.** For finitely many darts, the quadrangulation
-is a bijection from the rooted planar maps on `D` to the rooted planar maps on `D × Bool` that have
-faces of degree `4` and a colouring of the darts by two colours that is constant around each vertex
-and changes along each edge. -/
+is a bijection from the rooted planar maps on `D` to the rooted planar quadrangulations on
+`D × Bool`. -/
 theorem quadrangulation_isPlanar_bijective [Finite D] (r : D) :
     Bijective (quadrangulation (P := fun M ↦ M.IsPlanar)
-      (Q := fun N ↦ N.IsPlanar ∧ (∀ x, N.faceDegree x = 4) ∧
-        ∃ c : D × Bool → Bool, (∀ x, c (N.σ x) = c x) ∧ ∀ x, c (N.α x) ≠ c x)
-      (r := r) fun M hM ↦ ⟨by simpa using hM, by simp, Prod.snd, by simp, by simp⟩) :=
+      (Q := fun N ↦ N.IsPlanar ∧ N.IsQuadrangulation)
+      (r := r) fun M hM ↦ ⟨by simpa using hM, by simp⟩) :=
   ⟨quadrangulation_injective (fun _ h ↦ h.isConnected) _,
-    quadrangulation_surjective _ (fun _ h ↦ h.2) fun _ _ _ h ↦ by simpa using h.1⟩
+    quadrangulation_surjective _
+      (fun N hN ↦ ⟨hN.2.faceDegree_eq, (isBipartite_iff_exists_dart_coloring (M := N)).1
+        (hN.1.isBipartite_of_isQuadrangulation hN.2)⟩)
+      fun _ _ _ h ↦ by simpa using h.1⟩
 
 end RootedClass
 

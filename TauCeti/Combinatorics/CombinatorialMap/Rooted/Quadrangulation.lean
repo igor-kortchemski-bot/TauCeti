@@ -57,20 +57,6 @@ namespace CombinatorialMap
 
 variable {D : Type*}
 
-/-- The transport equivalence along the identity equivalence of the darts. -/
-private def transportEquivRefl {P P' : CombinatorialMap D → Prop}
-    (h : ∀ M, P M ↔ P' (M.transport (Equiv.refl D))) (r : D) :
-    RootedClass (D := D) P r ≃ RootedClass P' r :=
-  RootedClass.transportEquiv (Equiv.refl D) h r
-
-/-- The identity transport of a rooted class is the rooted class of the same map. -/
-private theorem transportEquivRefl_mk {P P' : CombinatorialMap D → Prop}
-    (h : ∀ M, P M ↔ P' (M.transport (Equiv.refl D))) (r : D) (M : {M // P M}) :
-    transportEquivRefl h r (RootedClass.mk r M) =
-      RootedClass.mk r ⟨M.val.transport (Equiv.refl D), (h M.val).1 M.property⟩ := by
-  simp only [transportEquivRefl]
-  exact RootedClass.transportEquiv_mk (Equiv.refl D) h r M
-
 /-- **Tutte's bijection between rooted planar maps and rooted planar quadrangulations.** For a
 finite type `D` of darts and a root `r`, there is an equivalence from the rooted planar maps on
 `D`, rooted at `r`, to the rooted planar quadrangulations on `D × Bool`, rooted at `(r, true)`.
@@ -80,45 +66,12 @@ theorem exists_rootedClass_equiv_quadrangulation [Finite D] (r : D) :
         RootedClass (D := D × Bool) (fun M ↦ M.IsPlanar ∧ M.IsQuadrangulation) (r, true),
       ∀ M hM, ∃ hQ, f (.mk r ⟨M, hM⟩) = .mk (r, true) ⟨M.quadrangulation, hQ⟩ := by
   let hPQ : ∀ M : CombinatorialMap D, M.IsPlanar →
-      M.quadrangulation.IsPlanar ∧ (∀ x, M.quadrangulation.faceDegree x = 4) ∧
-        ∃ c : D × Bool → Bool, (∀ x, c (M.quadrangulation.σ x) = c x) ∧
-          ∀ x, c (M.quadrangulation.α x) ≠ c x :=
-    fun M hM ↦ ⟨by simpa using hM, by simp, Prod.snd, by simp, by simp⟩
-  let q := RootedClass.quadrangulation (P := fun M ↦ M.IsPlanar)
-    (Q := fun N ↦ N.IsPlanar ∧ (∀ x, N.faceDegree x = 4) ∧
-      ∃ c : D × Bool → Bool, (∀ x, c (N.σ x) = c x) ∧ ∀ x, c (N.α x) ≠ c x)
-    (r := r) hPQ
-  have hbij : Function.Bijective q :=
-    RootedClass.quadrangulation_isPlanar_bijective (D := D) (r := r)
-  have h : ∀ N : CombinatorialMap (D × Bool),
-      (N.IsPlanar ∧ (∀ x, N.faceDegree x = 4) ∧
-        ∃ c : D × Bool → Bool, (∀ x, c (N.σ x) = c x) ∧ ∀ x, c (N.α x) ≠ c x) ↔
-        (N.transport (Equiv.refl (D × Bool))).IsPlanar ∧
-          (N.transport (Equiv.refl (D × Bool))).IsQuadrangulation := by
-    intro N
-    simp only [transport_refl]
-    constructor
-    · rintro ⟨hN, h4, -⟩
-      exact ⟨hN, isQuadrangulation_iff.2 h4⟩
-    · rintro ⟨hN, hQ⟩
-      exact ⟨hN, fun x ↦ hQ.faceDegree_eq x,
-        (isBipartite_iff_exists_dart_coloring (M := N)).1
-          (hN.isBipartite_of_isQuadrangulation hQ)⟩
-  let htrans : RootedClass (D := D × Bool)
-        (fun N ↦ N.IsPlanar ∧ (∀ x, N.faceDegree x = 4) ∧
-          ∃ c : D × Bool → Bool, (∀ x, c (N.σ x) = c x) ∧ ∀ x, c (N.α x) ≠ c x) (r, true) ≃
-      RootedClass (D := D × Bool) (fun N ↦ N.IsPlanar ∧ N.IsQuadrangulation) (r, true) :=
-    transportEquivRefl h (r, true)
-  let f := (Equiv.ofBijective q hbij).trans htrans
-  refine ⟨f, fun M hM ↦
-    ⟨⟨by simpa using hM, isQuadrangulation_quadrangulation (M := M)⟩, ?_⟩⟩
-  dsimp only [f]
-  rw [Equiv.trans_apply, Equiv.coe_ofBijective]
-  dsimp only [q]
-  rw [RootedClass.quadrangulation_mk]
-  dsimp only [htrans]
-  rw [transportEquivRefl_mk]
-  simp [transport_refl]
+      M.quadrangulation.IsPlanar ∧ M.quadrangulation.IsQuadrangulation :=
+    fun M hM ↦ ⟨by simpa using hM, by simp⟩
+  refine ⟨Equiv.ofBijective (RootedClass.quadrangulation hPQ)
+    (RootedClass.quadrangulation_isPlanar_bijective (D := D) (r := r)),
+    fun M hM ↦ ⟨hPQ M hM, ?_⟩⟩
+  rw [Equiv.coe_ofBijective, RootedClass.quadrangulation_mk]
 
 /-- For finite dart types `D` and `D'` with `Nat.card D' = 2 * Nat.card D`, the number of rooted
 planar maps on `D` equals the number of rooted planar quadrangulations on `D'`, at any roots. -/
