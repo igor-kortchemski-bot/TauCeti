@@ -31,6 +31,9 @@ number of pointed rooted classes from the number of pairs of a labelled map and 
 
 * `TauCeti.CombinatorialMap.RootedClass`, `TauCeti.CombinatorialMap.PointedRootedClass`: rooted
   classes and pointed rooted classes, with their constructors `mk` and eliminators `lift`.
+* `TauCeti.CombinatorialMap.RootedClass.transportEquiv`,
+  `TauCeti.CombinatorialMap.PointedRootedClass.transportEquiv`: the equivalences on rooted and
+  pointed rooted classes induced by a bijection of the dart types.
 * `TauCeti.CombinatorialMap.PointedRootedClass.forget`: forget the marked vertex.
 * `TauCeti.CombinatorialMap.RootedClass.prodStabilizerEquiv`: for a property of connected maps
   invariant under the relabellings fixing the root, a labelled map is a rooted class with a
@@ -162,6 +165,44 @@ theorem mk_prodStabilizerEquiv (hconn : ∀ M, P M → M.IsConnected)
   refine (mk_eq_mk_iff.2 ⟨x.2, Perm.mem_stabilizer_iff.1 x.2.property, ?_⟩).symm
   rw [coe_prodStabilizerEquiv_apply, smul_eq_transport]
 
+section Transport
+
+variable {D' : Type*} {P' : CombinatorialMap D' → Prop}
+
+/-- Transporting the darts of a map along a bijection `e : D ≃ D'` induces an equivalence from
+the rooted classes of maps with property `P` on `D`, rooted at `r`, to the rooted classes of maps
+with property `P'` on `D'`, rooted at `e r`, whenever `P M ↔ P' (M.transport e)` for every map
+`M`. A map is sent to its transport along `e`. -/
+noncomputable def transportEquiv (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e)) (r : D) :
+    RootedClass P r ≃ RootedClass P' (e r) :=
+  let hsymm : ∀ M : CombinatorialMap D', P' M ↔ P (M.transport e.symm) := fun M ↦ by
+    simpa using (h (M.transport e.symm)).symm
+  { toFun := lift (fun M ↦ mk (e r) ⟨M.val.transport e, (h M.val).1 M.property⟩)
+      fun M M' τ hr hτ ↦ mk_eq_mk_iff.2 ⟨e.permCongr τ, by simp [hr], by
+        rw [smul_transport, hτ]⟩
+    invFun := lift (fun M ↦ mk r ⟨M.val.transport e.symm, (hsymm M.val).1 M.property⟩)
+      fun M M' τ hr hτ ↦ mk_eq_mk_iff.2 ⟨e.symm.permCongr τ, by simp [hr], by
+        rw [smul_transport, hτ]⟩
+    left_inv := fun c ↦ by
+      obtain ⟨M, rfl⟩ := mk_surjective c
+      simp only [lift_mk]
+      refine mk_eq_mk_iff.2 ⟨1, rfl, ?_⟩
+      simp
+    right_inv := fun c ↦ by
+      obtain ⟨M, rfl⟩ := mk_surjective c
+      simp only [lift_mk]
+      refine mk_eq_mk_iff.2 ⟨1, rfl, ?_⟩
+      simp }
+
+/-- The transport of a rooted class is the rooted class of the transported map. -/
+@[simp]
+theorem transportEquiv_mk (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e)) (r : D)
+    (M : {M // P M}) :
+    transportEquiv e h r (mk r M) = mk (e r) ⟨M.val.transport e, (h M.val).1 M.property⟩ := by
+  simp only [transportEquiv, Equiv.coe_fn_mk, lift_mk]
+
+end Transport
+
 end RootedClass
 
 /-- **Counting rooted maps by labelled maps.** Let `P` be a property of connected maps on `n` darts
@@ -281,6 +322,56 @@ theorem forget_sigmaVertexEquiv (hconn : ∀ M, P M → M.IsConnected)
   obtain ⟨c, v⟩ := x
   obtain ⟨p, rfl⟩ := vertexOf_surjective _ v
   rw [sigmaVertexEquiv_vertexOf, forget_mk, RootedClass.mk_out]
+
+section Transport
+
+variable {D' : Type*} {P' : CombinatorialMap D' → Prop}
+
+/-- Transporting the darts of a map along a bijection `e : D ≃ D'` induces an equivalence from
+the pointed rooted classes of maps with property `P` on `D`, rooted at `r`, to the pointed rooted
+classes of maps with property `P'` on `D'`, rooted at `e r`, whenever `P M ↔ P' (M.transport e)`
+for every map `M`. A map pointed at a dart `p` is sent to its transport along `e`, pointed at
+`e p`. -/
+noncomputable def transportEquiv (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e)) (r : D) :
+    PointedRootedClass P r ≃ PointedRootedClass P' (e r) :=
+  let hsymm : ∀ M : CombinatorialMap D', P' M ↔ P (M.transport e.symm) := fun M ↦ by
+    simpa using (h (M.transport e.symm)).symm
+  { toFun := lift (fun M p ↦ mk (e r) ⟨M.val.transport e, (h M.val).1 M.property⟩ (e p))
+      fun M M' p p' τ hr hτ hp ↦ mk_eq_mk_iff.2 ⟨e.permCongr τ, by simp [hr], by
+        rw [smul_transport, hτ], by
+          simpa using
+            (M'.val.vertexOf_transport_eq_iff (e := e) (d := e (τ p)) (d' := e p')).2
+              (by simpa using hp)⟩
+    invFun := lift (fun M p ↦ mk r ⟨M.val.transport e.symm, (hsymm M.val).1 M.property⟩
+        (e.symm p))
+      fun M M' p p' τ hr hτ hp ↦ mk_eq_mk_iff.2 ⟨e.symm.permCongr τ, by simp [hr], by
+        rw [smul_transport, hτ], by
+          simpa using
+            (M'.val.vertexOf_transport_eq_iff (e := e.symm) (d := e.symm (τ p))
+              (d' := e.symm p')).2 (by simpa using hp)⟩
+    left_inv := fun c ↦ by
+      obtain ⟨M, p, rfl⟩ := c.exists_mk_eq
+      simp only [lift_mk]
+      refine mk_eq_mk_iff.2 ⟨1, rfl, ?_, ?_⟩
+      · simp
+      · simp
+    right_inv := fun c ↦ by
+      obtain ⟨M, p, rfl⟩ := c.exists_mk_eq
+      simp only [lift_mk]
+      refine mk_eq_mk_iff.2 ⟨1, rfl, ?_, ?_⟩
+      · simp
+      · simp }
+
+/-- The transport of a pointed rooted class is the pointed rooted class of the transported map,
+pointed at the transported dart. -/
+@[simp]
+theorem transportEquiv_mk (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e)) (r : D)
+    (M : {M // P M}) (p : D) :
+    transportEquiv e h r (mk r M p) =
+      mk (e r) ⟨M.val.transport e, (h M.val).1 M.property⟩ (e p) := by
+  simp only [transportEquiv, Equiv.coe_fn_mk, lift_mk]
+
+end Transport
 
 end PointedRootedClass
 

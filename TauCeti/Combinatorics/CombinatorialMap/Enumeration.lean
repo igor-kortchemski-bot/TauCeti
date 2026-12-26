@@ -23,6 +23,8 @@ maps on `Fin n`, and the total number of their vertices, are found by evaluation
   cardinality of a decidable finset of permutation triples.
 * `TauCeti.CombinatorialMap.natCard_sigma_vertex_isPlanar`: the number of pairs of a planar map on
   `Fin n` and one of its vertices, as a sum over the same finset.
+* `TauCeti.CombinatorialMap.natCard_isPlanar_two`: there are two planar maps on two darts, the
+  single edge and the loop.
 -/
 
 open Equiv Finset
@@ -70,6 +72,12 @@ theorem natCard_sigma_vertex_isPlanar (n : ℕ) :
   refine Fintype.sum_equiv (isPlanarEquiv n) _ _ fun M ↦ ?_
   rw [natCard_vertex, coe_isPlanarEquiv_apply, PermutationTriple.computedCycleCounts_eq,
     PermutationTriple.cycleCounts_σ0, orbitCount_toPermutationTriple_σ0]
+
+/-- There are two planar maps on two darts, the single edge and the loop. -/
+theorem natCard_isPlanar_two :
+    Nat.card {M : CombinatorialMap (Fin 2) // M.IsPlanar} = 2 := by
+  rw [natCard_isPlanar]
+  decide +kernel
 
 end CombinatorialMap
 

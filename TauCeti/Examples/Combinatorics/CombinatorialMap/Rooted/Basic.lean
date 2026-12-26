@@ -5,7 +5,7 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import TauCeti.Combinatorics.CombinatorialMap.Rooted
+public import TauCeti.Combinatorics.CombinatorialMap.Rooted.Basic
 public import TauCeti.Examples.Combinatorics.CombinatorialMap.SmallMaps
 import TauCeti.Combinatorics.CombinatorialMap.Enumeration
 
@@ -36,11 +36,6 @@ namespace TauCeti.Examples.CombinatorialMap
 open TauCeti.CombinatorialMap TauCeti.Examples.SmallMaps
 
 /-! ### Two darts -/
-
-private theorem natCard_isPlanar_two :
-    Nat.card {M : CombinatorialMap (Fin 2) // M.IsPlanar} = 2 := by
-  rw [natCard_isPlanar]
-  decide +kernel
 
 private theorem natCard_sigma_vertex_two :
     Nat.card (Σ M : {M : CombinatorialMap (Fin 2) // M.IsPlanar}, M.val.Vertex) = 3 := by

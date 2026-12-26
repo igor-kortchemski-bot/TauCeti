@@ -8,7 +8,7 @@ module
 public import Mathlib.Logic.Equiv.Bool
 public import TauCeti.Combinatorics.CombinatorialMap.Dual
 public import TauCeti.Combinatorics.CombinatorialMap.Mirror
-public import TauCeti.Combinatorics.CombinatorialMap.Rooted
+public import TauCeti.Combinatorics.CombinatorialMap.Rooted.Basic
 import Mathlib.SetTheory.Cardinal.Arithmetic
 import TauCeti.GroupTheory.Perm.Cycle.PeriodicOrbit
 import TauCeti.GroupTheory.Perm.FiberSubgroup

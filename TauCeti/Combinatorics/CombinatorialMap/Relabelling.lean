@@ -48,6 +48,8 @@ symmetry**. The type of darts can be infinite in this statement.
   `TauCeti.CombinatorialMap.isPlanar_transport_iff`: transport preserves the global invariants.
 * `TauCeti.CombinatorialMap.dist_graph_transport`, `TauCeti.CombinatorialMap.dist_graph_smul`:
   transport and relabelling preserve the graph distance.
+* `TauCeti.CombinatorialMap.smul_transport`: relabelling a transported map is the transport of
+  the relabelled map along the transported permutation.
 * `TauCeti.CombinatorialMap.toPermutationTriple_smul`: relabelling a map relabels its triple.
 * `TauCeti.CombinatorialMap.permCongr_mem_automorphismGroup_iff`: the relabellings fixing a map
   are the automorphisms of its triple.
@@ -317,6 +319,14 @@ variable (τ : Perm D)
 on the invariants of `M.transport τ` apply to `τ • M`. -/
 @[simp]
 theorem smul_eq_transport : τ • M = M.transport τ := (rfl)
+
+/-- Relabelling a transported map commutes with the transport: the map `M.transport e` relabelled
+by `e.permCongr τ` is the transport along `e` of `τ • M`. -/
+theorem smul_transport (τ : Perm D) :
+    (e.permCongr τ) • (M.transport e) = (τ • M).transport e := by
+  rw [smul_eq_transport, smul_eq_transport, transport_transport, transport_transport]
+  congr 1
+  exact (Equiv.trans_cancel_left e (e.permCongr τ) (Equiv.trans τ e)).mpr rfl
 
 /-- Transport along the identity permutation does nothing. -/
 @[simp]
