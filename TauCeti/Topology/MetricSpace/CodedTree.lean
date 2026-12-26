@@ -9,7 +9,7 @@ public import Mathlib.MeasureTheory.Constructions.UnitInterval
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 public import Mathlib.Topology.ContinuousMap.Compact
 public import Mathlib.Topology.MetricSpace.GromovHausdorff
-public import TauCeti.Topology.ContinuousMap.Interpolate
+public import TauCeti.Topology.ContinuousMap.RunningInf
 public import TauCeti.Topology.MetricSpace.Length
 import Mathlib.Algebra.Order.Group.CompleteLattice
 import Mathlib.MeasureTheory.Constructions.Polish.Basic
@@ -141,6 +141,11 @@ theorem exists_mem_uIcc_eq_codingMin (g : C(I, ℝ)) (s t : I) :
 @[simp]
 theorem codingMin_self (g : C(I, ℝ)) (s : I) : codingMin g s s = g s := by
   simp [codingMin_def]
+
+/-- `m_g(0, t)` is the running infimum of `g` at `t`. -/
+theorem codingMin_zero_left (g : C(I, ℝ)) (t : I) : codingMin g 0 t = g.runningInf t := by
+  rw [codingMin_def, ContinuousMap.runningInf_apply, uIcc_of_le nonneg', ← Icc_bot]
+  rfl
 
 /-- `m_g(s, t)` does not depend on the order of `s` and `t`. -/
 theorem codingMin_comm (g : C(I, ℝ)) (s t : I) : codingMin g s t = codingMin g t s := by
