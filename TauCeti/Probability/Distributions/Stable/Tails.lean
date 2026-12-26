@@ -59,6 +59,11 @@ theorem stableTailConstant_one_half : stableTailConstant 2⁻¹ = (√(2 * π))�
   field_simp
   rw [sq_sqrt zero_le_two, sq_sqrt pi_pos.le, mul_comm]
 
+/-- At the Gaussian shape the stable tail constant vanishes. -/
+@[simp]
+theorem stableTailConstant_two : stableTailConstant 2 = 0 := by
+  simp [stableTailConstant_def]
+
 /-- The stable tail constant is positive throughout the non-Gaussian shape range. -/
 theorem stableTailConstant_pos (hα : α ∈ Ioo 0 2) : 0 < stableTailConstant α := by
   rw [stableTailConstant]
