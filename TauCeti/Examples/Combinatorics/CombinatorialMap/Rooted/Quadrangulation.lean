@@ -5,7 +5,7 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-import TauCeti.Combinatorics.CombinatorialMap.Enumeration
+import TauCeti.Examples.Combinatorics.CombinatorialMap.Rooted.Basic
 public import TauCeti.Combinatorics.CombinatorialMap.Rooted.Quadrangulation
 
 /-!
@@ -33,10 +33,8 @@ example :
         (fun M ↦ M.IsPlanar ∧ M.IsQuadrangulation) 0) = 6 := by
   have hrooted : Nat.card (RootedClass (D := Fin 4)
       (fun M ↦ M.IsPlanar ∧ M.IsQuadrangulation) 0) = 2 := by
-    rw [← natCard_rootedClass_isPlanar_eq (n := 1)]
-    have h := natCard_rootedClass_mul (P := fun M : CombinatorialMap (Fin 2) ↦ M.IsPlanar)
-      (r := 0) (fun _ hM ↦ hM.isConnected) fun _ τ _ hM ↦ hM.smul τ
-    simpa [natCard_isPlanar_two] using h
+    rw [← natCard_rootedClass_isPlanar_eq_isQuadrangulation (n := 1)]
+    exact TauCeti.Examples.CombinatorialMap.natCard_rootedClass_isPlanar_two
   refine ⟨hrooted, ?_⟩
   rw [natCard_pointedRootedClass_isQuadrangulation_eq (n := 1), hrooted]
 

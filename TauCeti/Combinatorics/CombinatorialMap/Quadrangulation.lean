@@ -6,6 +6,7 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.Logic.Equiv.Bool
+public import TauCeti.Combinatorics.CombinatorialMap.Bipartite
 public import TauCeti.Combinatorics.CombinatorialMap.Dual
 public import TauCeti.Combinatorics.CombinatorialMap.Mirror
 public import TauCeti.Combinatorics.CombinatorialMap.Rooted.Basic
@@ -52,6 +53,8 @@ planar maps with `n` edges and rooted planar quadrangulations with `n` faces.
 ## Main statements
 
 * `TauCeti.CombinatorialMap.faceDegree_quadrangulation`: every face has degree `4`.
+* `TauCeti.CombinatorialMap.isQuadrangulation_quadrangulation`: the quadrangulation of a map is a
+  quadrangulation.
 * `TauCeti.CombinatorialMap.eulerChar_quadrangulation`,
   `TauCeti.CombinatorialMap.isPlanar_quadrangulation_iff`: for finitely many darts, the
   quadrangulation has the Euler characteristic of the map, and it is planar iff the map is.
@@ -394,6 +397,11 @@ theorem faceDegree_quadrangulation (x : D × Bool) : M.quadrangulation.faceDegre
   · exact key d
   · rw [← key (M.σ.symm d)]
     exact faceDegree_eq_of_faceOf_eq _ (M.faceOf_quadrangulation_true d)
+
+/-- **The quadrangulation of a map is a quadrangulation.** -/
+@[simp]
+theorem isQuadrangulation_quadrangulation : M.quadrangulation.IsQuadrangulation :=
+  isQuadrangulation_iff.2 (faceDegree_quadrangulation M)
 
 /-! ### Connectedness, Euler characteristic and planarity -/
 

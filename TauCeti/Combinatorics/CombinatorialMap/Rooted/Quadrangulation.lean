@@ -5,7 +5,6 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import TauCeti.Combinatorics.CombinatorialMap.Bipartite
 public import TauCeti.Combinatorics.CombinatorialMap.Quadrangulation
 
 /-!
@@ -20,10 +19,11 @@ planar maps on `D` rooted at `r` to the rooted planar quadrangulations on `D × 
 `(r, true)`: a planar quadrangulation is bipartite, and its two-colouring recovers the map from
 the quadrangulation.
 
-For `n ≠ 0`, on the standard dart types, this gives equality between the number of rooted planar
-maps with `n` edges and the number of rooted planar quadrangulations with `n` faces. A planar
-quadrangulation with `n` faces has `n + 2` vertices, so for `n ≠ 0` there are `n + 2` times as
-many pointed rooted planar quadrangulations with `n` faces as rooted ones.
+For finite types `D` and `D'` with `Nat.card D' = 2 * Nat.card D`, this gives equality between
+the number of rooted planar maps on `D` and the number of rooted planar quadrangulations on `D'`,
+at any roots. A planar quadrangulation on a finite type `D` with `Nat.card D = 4 * n` has `n + 2`
+vertices, so there are `n + 2` times as many pointed rooted planar quadrangulations on `D` as
+rooted ones. The cases of `Fin (2 * n)` and `Fin (4 * n)` rooted at `0` are recorded separately.
 
 ## Main statements
 
@@ -31,10 +31,16 @@ many pointed rooted planar quadrangulations with `n` faces as rooted ones.
   darts and a root `r`, the rooted planar maps on `D` rooted at `r` are equivalent to the rooted
   planar quadrangulations on `D × Bool` rooted at `(r, true)`, by sending a map to its
   quadrangulation.
-* `TauCeti.CombinatorialMap.natCard_rootedClass_isPlanar_eq`: for `n ≠ 0`, there are as many
-  rooted planar maps with `n` edges as rooted planar quadrangulations with `n` faces.
-* `TauCeti.CombinatorialMap.natCard_pointedRootedClass_isQuadrangulation_eq`: for `n ≠ 0`, there
-  are `n + 2` times as many pointed rooted planar quadrangulations with `n` faces as rooted ones.
+* `TauCeti.CombinatorialMap.natCard_rootedClass_isPlanar_eq_isQuadrangulation_of_natCard_eq`:
+  for finite dart types `D` and `D'` with `Nat.card D' = 2 * Nat.card D` and any roots, the
+  number of rooted planar maps on `D` equals the number of rooted planar quadrangulations on `D'`.
+* `TauCeti.CombinatorialMap.natCard_rootedClass_isPlanar_eq_isQuadrangulation`: the case of
+  `Fin (2 * n)` rooted at `0` and `Fin (4 * n)` rooted at `0`, for `n ≠ 0`.
+* `TauCeti.CombinatorialMap.natCard_pointedRootedClass_isQuadrangulation_of_natCard_eq`: for a
+  finite dart type `D` with `Nat.card D = 4 * n` and any root, the number of pointed rooted planar
+  quadrangulations on `D` is `n + 2` times the number of rooted ones.
+* `TauCeti.CombinatorialMap.natCard_pointedRootedClass_isQuadrangulation_eq`: the case of
+  `Fin (4 * n)` rooted at `0`, for `n ≠ 0`.
 
 ## References
 
@@ -43,8 +49,6 @@ many pointed rooted planar quadrangulations with `n` faces as rooted ones.
   and Statistical Physics in Two and More Dimensions, Clay Math. Proc. 15 (2012), 155-211, §5.4.1.
 -/
 
-open Function
-
 public section
 
 namespace TauCeti
@@ -52,6 +56,20 @@ namespace TauCeti
 namespace CombinatorialMap
 
 variable {D : Type*}
+
+/-- The transport equivalence along the identity equivalence of the darts. -/
+private def transportEquivRefl {P P' : CombinatorialMap D → Prop}
+    (h : ∀ M, P M ↔ P' (M.transport (Equiv.refl D))) (r : D) :
+    RootedClass (D := D) P r ≃ RootedClass P' r :=
+  RootedClass.transportEquiv (Equiv.refl D) h r
+
+/-- The identity transport of a rooted class is the rooted class of the same map. -/
+private theorem transportEquivRefl_mk {P P' : CombinatorialMap D → Prop}
+    (h : ∀ M, P M ↔ P' (M.transport (Equiv.refl D))) (r : D) (M : {M // P M}) :
+    transportEquivRefl h r (RootedClass.mk r M) =
+      RootedClass.mk r ⟨M.val.transport (Equiv.refl D), (h M.val).1 M.property⟩ := by
+  simp only [transportEquivRefl]
+  exact RootedClass.transportEquiv_mk (Equiv.refl D) h r M
 
 /-- **Tutte's bijection between rooted planar maps and rooted planar quadrangulations.** For a
 finite type `D` of darts and a root `r`, there is an equivalence from the rooted planar maps on
@@ -62,68 +80,106 @@ theorem exists_rootedClass_equiv_quadrangulation [Finite D] (r : D) :
         RootedClass (D := D × Bool) (fun M ↦ M.IsPlanar ∧ M.IsQuadrangulation) (r, true),
       ∀ M hM, ∃ hQ, f (.mk r ⟨M, hM⟩) = .mk (r, true) ⟨M.quadrangulation, hQ⟩ := by
   let hPQ : ∀ M : CombinatorialMap D, M.IsPlanar →
-      M.quadrangulation.IsPlanar ∧ M.quadrangulation.IsQuadrangulation :=
-    fun M hM ↦ ⟨by simpa using hM, isQuadrangulation_iff.2 fun x ↦
-      faceDegree_quadrangulation M x⟩
-  have hinj : Injective (RootedClass.quadrangulation (P := fun M ↦ M.IsPlanar)
-      (Q := fun M ↦ M.IsPlanar ∧ M.IsQuadrangulation) (r := r) hPQ) :=
-    RootedClass.quadrangulation_injective (fun _ hM ↦ hM.isConnected) hPQ
-  have hsurj : Surjective (RootedClass.quadrangulation (P := fun M ↦ M.IsPlanar)
-      (Q := fun M ↦ M.IsPlanar ∧ M.IsQuadrangulation) (r := r) hPQ) :=
-    RootedClass.quadrangulation_surjective hPQ
-      (fun N hN ↦ ⟨fun x ↦ hN.2.faceDegree_eq x,
+      M.quadrangulation.IsPlanar ∧ (∀ x, M.quadrangulation.faceDegree x = 4) ∧
+        ∃ c : D × Bool → Bool, (∀ x, c (M.quadrangulation.σ x) = c x) ∧
+          ∀ x, c (M.quadrangulation.α x) ≠ c x :=
+    fun M hM ↦ ⟨by simpa using hM, by simp, Prod.snd, by simp, by simp⟩
+  let q := RootedClass.quadrangulation (P := fun M ↦ M.IsPlanar)
+    (Q := fun N ↦ N.IsPlanar ∧ (∀ x, N.faceDegree x = 4) ∧
+      ∃ c : D × Bool → Bool, (∀ x, c (N.σ x) = c x) ∧ ∀ x, c (N.α x) ≠ c x)
+    (r := r) hPQ
+  have hbij : Function.Bijective q :=
+    RootedClass.quadrangulation_isPlanar_bijective (D := D) (r := r)
+  have h : ∀ N : CombinatorialMap (D × Bool),
+      (N.IsPlanar ∧ (∀ x, N.faceDegree x = 4) ∧
+        ∃ c : D × Bool → Bool, (∀ x, c (N.σ x) = c x) ∧ ∀ x, c (N.α x) ≠ c x) ↔
+        (N.transport (Equiv.refl (D × Bool))).IsPlanar ∧
+          (N.transport (Equiv.refl (D × Bool))).IsQuadrangulation := by
+    intro N
+    simp only [transport_refl]
+    constructor
+    · rintro ⟨hN, h4, -⟩
+      exact ⟨hN, isQuadrangulation_iff.2 h4⟩
+    · rintro ⟨hN, hQ⟩
+      exact ⟨hN, fun x ↦ hQ.faceDegree_eq x,
         (isBipartite_iff_exists_dart_coloring (M := N)).1
-          (hN.1.isBipartite_of_isQuadrangulation hN.2)⟩)
-      (fun _ _ _ h ↦ by simpa using h.1)
-  refine ⟨Equiv.ofBijective _ ⟨hinj, hsurj⟩, fun M hM ↦ ⟨hPQ M hM, ?_⟩⟩
-  exact RootedClass.quadrangulation_mk hPQ ⟨M, hM⟩
+          (hN.isBipartite_of_isQuadrangulation hQ)⟩
+  let htrans : RootedClass (D := D × Bool)
+        (fun N ↦ N.IsPlanar ∧ (∀ x, N.faceDegree x = 4) ∧
+          ∃ c : D × Bool → Bool, (∀ x, c (N.σ x) = c x) ∧ ∀ x, c (N.α x) ≠ c x) (r, true) ≃
+      RootedClass (D := D × Bool) (fun N ↦ N.IsPlanar ∧ N.IsQuadrangulation) (r, true) :=
+    transportEquivRefl h (r, true)
+  let f := (Equiv.ofBijective q hbij).trans htrans
+  refine ⟨f, fun M hM ↦
+    ⟨⟨by simpa using hM, isQuadrangulation_quadrangulation (M := M)⟩, ?_⟩⟩
+  dsimp only [f]
+  rw [Equiv.trans_apply, Equiv.coe_ofBijective]
+  dsimp only [q]
+  rw [RootedClass.quadrangulation_mk]
+  dsimp only [htrans]
+  rw [transportEquivRefl_mk]
+  simp [transport_refl]
 
-/-- The bijection between the darts `(d, b)` of a quadrangulation and the darts of `Fin (4 * n)`
-that sends `(d, true)` to `2 * d` and `(d, false)` to `2 * d + 1`, and hence sends the root
-`(0, true)` to `0`. -/
-private def dartEquiv (n : ℕ) :
-    Fin (2 * n) × Bool ≃ Fin (4 * n) :=
-  (((Equiv.refl (Fin (2 * n))).prodCongr
-    (finTwoEquiv.symm.trans (Equiv.swap (0 : Fin 2) 1))).trans finProdFinEquiv).trans
-    (finCongr (by omega))
-
-/-- The darts equivalence sends the root `(0, true)` to `0`. -/
-private theorem dartEquiv_zero (n : ℕ) [NeZero n] : dartEquiv n (0, true) = 0 := by
-  rw [dartEquiv]
-  simp [Equiv.prodCongr_apply, finProdFinEquiv, finTwoEquiv]
-
-/-- **The number of rooted planar maps with `n` edges is the number of rooted planar
-quadrangulations with `n` faces.** For `n ≠ 0`, the quadrangulation of a map on `Fin (2 * n)`
-has `Fin (4 * n)` darts after transporting along `dartEquiv`. -/
-theorem natCard_rootedClass_isPlanar_eq {n : ℕ} [NeZero n] :
-    Nat.card (RootedClass (D := Fin (2 * n)) (fun M ↦ M.IsPlanar) 0) =
-    Nat.card (RootedClass (D := Fin (4 * n)) (fun M ↦ M.IsPlanar ∧ M.IsQuadrangulation) 0) := by
-  obtain ⟨f, -⟩ := exists_rootedClass_equiv_quadrangulation (D := Fin (2 * n)) (r := 0)
+/-- For finite dart types `D` and `D'` with `Nat.card D' = 2 * Nat.card D`, the number of rooted
+planar maps on `D` equals the number of rooted planar quadrangulations on `D'`, at any roots. -/
+theorem natCard_rootedClass_isPlanar_eq_isQuadrangulation_of_natCard_eq {D' : Type*}
+    [Finite D] [Finite D'] (hD : Nat.card D' = 2 * Nat.card D) (r : D) (r' : D') :
+    Nat.card (RootedClass (D := D) (fun M ↦ M.IsPlanar) r) =
+      Nat.card (RootedClass (D := D') (fun M ↦ M.IsPlanar ∧ M.IsQuadrangulation) r') := by
+  classical
+  obtain ⟨f, -⟩ := exists_rootedClass_equiv_quadrangulation (D := D) (r := r)
   rw [Nat.card_congr f]
-  have hQ : ∀ M : CombinatorialMap (Fin (2 * n) × Bool),
+  have hcard : Nat.card (D × Bool) = Nat.card D' := by
+    have hbool : Nat.card Bool = 2 := by simp
+    rw [Nat.card_prod, hbool, mul_comm, ← hD]
+  obtain ⟨e₀⟩ := (Finite.card_eq (α := D × Bool) (β := D')).1 hcard
+  let e := e₀.setValue (r, true) r'
+  have he : e (r, true) = r' := Equiv.setValue_eq e₀ (r, true) r'
+  have hQ : ∀ M : CombinatorialMap (D × Bool),
       (M.IsPlanar ∧ M.IsQuadrangulation) ↔
-        ((M.transport (dartEquiv n)).IsPlanar ∧
-          (M.transport (dartEquiv n)).IsQuadrangulation) := by
+        ((M.transport e).IsPlanar ∧ (M.transport e).IsQuadrangulation) := by
     intro M
     rw [isPlanar_transport_iff, isQuadrangulation_transport_iff]
-  rw [← dartEquiv_zero n]
-  exact Nat.card_congr (RootedClass.transportEquiv (dartEquiv n) hQ (0, true))
+  rw [← he]
+  exact Nat.card_congr (RootedClass.transportEquiv e hQ (r, true))
+
+/-- For `n ≠ 0`, there are as many rooted planar maps on `Fin (2 * n)` as rooted planar
+quadrangulations on `Fin (4 * n)`, both rooted at `0`. -/
+theorem natCard_rootedClass_isPlanar_eq_isQuadrangulation (n : ℕ) [NeZero n] :
+    Nat.card (RootedClass (D := Fin (2 * n)) (fun M ↦ M.IsPlanar) 0) =
+    Nat.card (RootedClass (D := Fin (4 * n)) (fun M ↦ M.IsPlanar ∧ M.IsQuadrangulation) 0) := by
+  have hD : Nat.card (Fin (4 * n)) = 2 * Nat.card (Fin (2 * n)) := by
+    rw [Nat.card_fin, Nat.card_fin]
+    omega
+  exact natCard_rootedClass_isPlanar_eq_isQuadrangulation_of_natCard_eq hD 0 0
+
+/-- **The number of pointed rooted planar quadrangulations.** For a finite dart type `D` with
+`Nat.card D = 4 * n` and a root `r`, there are `n + 2` times as many pointed rooted planar
+quadrangulations on `D` rooted at `r` as rooted ones. -/
+theorem natCard_pointedRootedClass_isQuadrangulation_of_natCard_eq [Finite D] {n : ℕ}
+    (hD : Nat.card D = 4 * n) (r : D) :
+    Nat.card (PointedRootedClass (D := D)
+        (fun M ↦ M.IsPlanar ∧ M.IsQuadrangulation) r) =
+      (n + 2) * Nat.card (RootedClass (D := D)
+        (fun M ↦ M.IsPlanar ∧ M.IsQuadrangulation) r) := by
+  refine natCard_pointedRootedClass_of_vertexCount_eq (v := n + 2)
+    (fun _ hM ↦ hM.1.isConnected) fun M hM ↦ ?_
+  have hE := M.two_mul_edgeCount
+  rw [hD] at hE
+  have hQ := hM.2.edgeCount_eq
+  have hV := hM.1.vertexCount_eq_of_isQuadrangulation hM.2
+  omega
 
 /-- **The number of pointed rooted planar quadrangulations.** For `n ≠ 0`, every rooted planar
-quadrangulation with `n` faces has `n + 2` vertices, so there are `n + 2` times as many pointed
-rooted planar quadrangulations with `n` faces as rooted ones. -/
-theorem natCard_pointedRootedClass_isQuadrangulation_eq {n : ℕ} [NeZero n] :
+quadrangulation on `Fin (4 * n)` has `n + 2` vertices, so there are `n + 2` times as many pointed
+rooted planar quadrangulations on `Fin (4 * n)` rooted at `0` as rooted ones. -/
+theorem natCard_pointedRootedClass_isQuadrangulation_eq (n : ℕ) [NeZero n] :
     Nat.card (PointedRootedClass (D := Fin (4 * n))
         (fun M ↦ M.IsPlanar ∧ M.IsQuadrangulation) 0) =
       (n + 2) * Nat.card (RootedClass (D := Fin (4 * n))
         (fun M ↦ M.IsPlanar ∧ M.IsQuadrangulation) 0) := by
-  refine natCard_pointedRootedClass_of_vertexCount_eq (v := n + 2)
-    (fun _ hM ↦ hM.1.isConnected) fun M hM ↦ ?_
-  have hE := M.two_mul_edgeCount
-  rw [Nat.card_fin] at hE
-  have hF := M.mul_faceCount_eq_two_mul_edgeCount fun d ↦ hM.2.faceDegree_eq d
-  have hV := hM.1.vertexCount_eq_of_isQuadrangulation hM.2
-  omega
+  have hD : Nat.card (Fin (4 * n)) = 4 * n := Nat.card_fin _
+  exact natCard_pointedRootedClass_isQuadrangulation_of_natCard_eq (n := n) hD 0
 
 end CombinatorialMap
 

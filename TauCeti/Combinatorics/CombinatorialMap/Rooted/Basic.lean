@@ -78,6 +78,24 @@ other. -/
 private def rootedSetoid (P : CombinatorialMap D → Prop) (r : D) : Setoid {M // P M} :=
   (MulAction.orbitRel (MulAction.stabilizer (Perm D) r) (CombinatorialMap D)).comap Subtype.val
 
+/-- Transport along `e` gives an equivalence between the subtypes of maps satisfying `P` and
+`P'`. -/
+private def subtypeTransportEquiv {D' : Type*} {P' : CombinatorialMap D' → Prop}
+    (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e)) :
+    {M // P M} ≃ {M // P' M} :=
+  Equiv.subtypeEquiv
+    { toFun := fun M ↦ M.transport e
+      invFun := fun M ↦ M.transport e.symm
+      left_inv := fun M ↦ by simp
+      right_inv := fun M ↦ by simp }
+    h
+
+/-- The value of the transported map in `subtypeTransportEquiv` is the transport of the map. -/
+private theorem subtypeTransportEquiv_apply_val {D' : Type*} {P' : CombinatorialMap D' → Prop}
+    (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e)) (M : {M // P M}) :
+    (subtypeTransportEquiv e h M).val = M.val.transport e :=
+  congrArg Subtype.val (Equiv.subtypeEquiv_apply _ _ M)
+
 /-- The *rooted classes* of maps with property `P`: the maps on `D` with property `P`, rooted at
 `r`, up to the relabellings that fix the root `r`. -/
 def RootedClass (P : CombinatorialMap D → Prop) (r : D) : Type _ :=
@@ -173,33 +191,46 @@ variable {D' : Type*} {P' : CombinatorialMap D' → Prop}
 the rooted classes of maps with property `P` on `D`, rooted at `r`, to the rooted classes of maps
 with property `P'` on `D'`, rooted at `e r`, whenever `P M ↔ P' (M.transport e)` for every map
 `M`. A map is sent to its transport along `e`. -/
-noncomputable def transportEquiv (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e)) (r : D) :
+def transportEquiv (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e)) (r : D) :
     RootedClass P r ≃ RootedClass P' (e r) :=
-  let hsymm : ∀ M : CombinatorialMap D', P' M ↔ P (M.transport e.symm) := fun M ↦ by
-    simpa using (h (M.transport e.symm)).symm
-  { toFun := lift (fun M ↦ mk (e r) ⟨M.val.transport e, (h M.val).1 M.property⟩)
-      fun M M' τ hr hτ ↦ mk_eq_mk_iff.2 ⟨e.permCongr τ, by simp [hr], by
-        rw [smul_transport, hτ]⟩
-    invFun := lift (fun M ↦ mk r ⟨M.val.transport e.symm, (hsymm M.val).1 M.property⟩)
-      fun M M' τ hr hτ ↦ mk_eq_mk_iff.2 ⟨e.symm.permCongr τ, by simp [hr], by
-        rw [smul_transport, hτ]⟩
-    left_inv := fun c ↦ by
-      obtain ⟨M, rfl⟩ := mk_surjective c
-      simp only [lift_mk]
-      refine mk_eq_mk_iff.2 ⟨1, rfl, ?_⟩
-      simp
-    right_inv := fun c ↦ by
-      obtain ⟨M, rfl⟩ := mk_surjective c
-      simp only [lift_mk]
-      refine mk_eq_mk_iff.2 ⟨1, rfl, ?_⟩
-      simp }
+  Quotient.congr (subtypeTransportEquiv e h) fun M M' ↦ by
+    have hleft : rootedSetoid P r M M' ↔ mk r M = mk r M' := Quotient.eq.symm
+    have hright : rootedSetoid P' (e r) (subtypeTransportEquiv e h M)
+        (subtypeTransportEquiv e h M') ↔
+        mk (e r) (subtypeTransportEquiv e h M) =
+          mk (e r) (subtypeTransportEquiv e h M') := Quotient.eq.symm
+    rw [hleft, hright, mk_eq_mk_iff, mk_eq_mk_iff]
+    simp only [subtypeTransportEquiv_apply_val]
+    refine e.permCongr.exists_congr fun τ ↦ ?_
+    constructor
+    · rintro ⟨hr, hτ⟩
+      refine ⟨?_, ?_⟩
+      · simp [Equiv.permCongr_apply, hr]
+      · rw [← transport_smul, hτ]
+    · rintro ⟨hr, hτ⟩
+      refine ⟨?_, ?_⟩
+      · apply e.injective
+        simpa [Equiv.permCongr_apply] using hr
+      · apply (transport_inj (e := e)).mp
+        rw [transport_smul, hτ]
 
 /-- The transport of a rooted class is the rooted class of the transported map. -/
 @[simp]
 theorem transportEquiv_mk (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e)) (r : D)
     (M : {M // P M}) :
     transportEquiv e h r (mk r M) = mk (e r) ⟨M.val.transport e, (h M.val).1 M.property⟩ := by
-  simp only [transportEquiv, Equiv.coe_fn_mk, lift_mk]
+  unfold transportEquiv
+  exact Quotient.congr_mk (subtypeTransportEquiv e h) _ M
+
+/-- The inverse transport of a rooted class is the rooted class of the inverse transported map. -/
+@[simp]
+theorem transportEquiv_symm_mk (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e)) (r : D)
+    (M : {M // P' M}) :
+    (transportEquiv e h r).symm (mk (e r) M) =
+      mk r ⟨M.val.transport e.symm,
+        (h (M.val.transport e.symm)).2 (by simpa using M.property)⟩ := by
+  rw [Equiv.symm_apply_eq, transportEquiv_mk]
+  simp
 
 end Transport
 
@@ -332,35 +363,41 @@ the pointed rooted classes of maps with property `P` on `D`, rooted at `r`, to t
 classes of maps with property `P'` on `D'`, rooted at `e r`, whenever `P M ↔ P' (M.transport e)`
 for every map `M`. A map pointed at a dart `p` is sent to its transport along `e`, pointed at
 `e p`. -/
-noncomputable def transportEquiv (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e)) (r : D) :
+def transportEquiv (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e)) (r : D) :
     PointedRootedClass P r ≃ PointedRootedClass P' (e r) :=
-  let hsymm : ∀ M : CombinatorialMap D', P' M ↔ P (M.transport e.symm) := fun M ↦ by
-    simpa using (h (M.transport e.symm)).symm
-  { toFun := lift (fun M p ↦ mk (e r) ⟨M.val.transport e, (h M.val).1 M.property⟩ (e p))
-      fun M M' p p' τ hr hτ hp ↦ mk_eq_mk_iff.2 ⟨e.permCongr τ, by simp [hr], by
-        rw [smul_transport, hτ], by
-          simpa using
-            (M'.val.vertexOf_transport_eq_iff (e := e) (d := e (τ p)) (d' := e p')).2
-              (by simpa using hp)⟩
-    invFun := lift (fun M p ↦ mk r ⟨M.val.transport e.symm, (hsymm M.val).1 M.property⟩
-        (e.symm p))
-      fun M M' p p' τ hr hτ hp ↦ mk_eq_mk_iff.2 ⟨e.symm.permCongr τ, by simp [hr], by
-        rw [smul_transport, hτ], by
-          simpa using
-            (M'.val.vertexOf_transport_eq_iff (e := e.symm) (d := e.symm (τ p))
-              (d' := e.symm p')).2 (by simpa using hp)⟩
-    left_inv := fun c ↦ by
-      obtain ⟨M, p, rfl⟩ := c.exists_mk_eq
-      simp only [lift_mk]
-      refine mk_eq_mk_iff.2 ⟨1, rfl, ?_, ?_⟩
-      · simp
-      · simp
-    right_inv := fun c ↦ by
-      obtain ⟨M, p, rfl⟩ := c.exists_mk_eq
-      simp only [lift_mk]
-      refine mk_eq_mk_iff.2 ⟨1, rfl, ?_, ?_⟩
-      · simp
-      · simp }
+  Quotient.congr ((subtypeTransportEquiv e h).prodCongr e) fun x y ↦ by
+    rcases x with ⟨M, p⟩
+    rcases y with ⟨M', p'⟩
+    have hleft : pointedRootedSetoid P r (M, p) (M', p') ↔ mk r M p = mk r M' p' :=
+      Quotient.eq.symm
+    have hright : pointedRootedSetoid P' (e r)
+        ((subtypeTransportEquiv e h).prodCongr e (M, p))
+        ((subtypeTransportEquiv e h).prodCongr e (M', p')) ↔
+        mk (e r) (subtypeTransportEquiv e h M) (e p) =
+          mk (e r) (subtypeTransportEquiv e h M') (e p') :=
+      Quotient.eq.symm
+    rw [hleft, hright, mk_eq_mk_iff, mk_eq_mk_iff]
+    rw [subtypeTransportEquiv_apply_val e h M, subtypeTransportEquiv_apply_val e h M']
+    refine e.permCongr.exists_congr fun τ ↦ ?_
+    constructor
+    · rintro ⟨hr, hτ, hp⟩
+      refine ⟨?_, ?_, ?_⟩
+      · simp [Equiv.permCongr_apply, hr]
+      · rw [← transport_smul, hτ]
+      · simpa [Equiv.permCongr_apply] using
+          (M'.val.vertexOf_transport_eq_iff (e := e) (d := e (τ p)) (d' := e p')).2
+            (by simpa using hp)
+    · rintro ⟨hr, hτ, hp⟩
+      refine ⟨?_, ?_, ?_⟩
+      · apply e.injective
+        simpa [Equiv.permCongr_apply] using hr
+      · apply (transport_inj (e := e)).mp
+        rw [transport_smul, hτ]
+      · have hp' : (M'.val.transport e).vertexOf (e (τ p)) =
+            (M'.val.transport e).vertexOf (e p') := by
+          simpa [Equiv.permCongr_apply] using hp
+        simpa using
+          (M'.val.vertexOf_transport_eq_iff (e := e) (d := e (τ p)) (d' := e p')).1 hp'
 
 /-- The transport of a pointed rooted class is the pointed rooted class of the transported map,
 pointed at the transported dart. -/
@@ -369,7 +406,28 @@ theorem transportEquiv_mk (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e))
     (M : {M // P M}) (p : D) :
     transportEquiv e h r (mk r M p) =
       mk (e r) ⟨M.val.transport e, (h M.val).1 M.property⟩ (e p) := by
-  simp only [transportEquiv, Equiv.coe_fn_mk, lift_mk]
+  unfold transportEquiv
+  exact Quotient.congr_mk ((subtypeTransportEquiv e h).prodCongr e) _ (M, p)
+
+/-- The inverse transport of a pointed rooted class is the pointed rooted class of the inverse
+transported map, pointed at the inverse transported dart. -/
+@[simp]
+theorem transportEquiv_symm_mk (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e)) (r : D)
+    (M : {M // P' M}) (p : D') :
+    (transportEquiv e h r).symm (mk (e r) M p) =
+      mk r ⟨M.val.transport e.symm,
+        (h (M.val.transport e.symm)).2 (by simpa using M.property)⟩ (e.symm p) := by
+  rw [Equiv.symm_apply_eq, transportEquiv_mk]
+  simp
+
+/-- Transporting a pointed rooted class and then forgetting the marked vertex is the transport of
+the rooted class obtained by forgetting the vertex. -/
+@[simp]
+theorem forget_transportEquiv (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e)) (r : D)
+    (c : PointedRootedClass P r) :
+    (transportEquiv e h r c).forget = RootedClass.transportEquiv e h r c.forget := by
+  obtain ⟨M, p, rfl⟩ := c.exists_mk_eq
+  simp only [transportEquiv_mk, forget_mk, RootedClass.transportEquiv_mk]
 
 end Transport
 
