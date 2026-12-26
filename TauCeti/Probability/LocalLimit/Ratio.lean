@@ -11,8 +11,8 @@ public import TauCeti.Probability.Distributions.Levy.Basic
 public import TauCeti.Probability.RandomWalk.Simple
 public import TauCeti.Probability.IndependentSeries.PartialSum
 import TauCeti.Analysis.Normed.Field.UniformRatio
-import TauCeti.Analysis.SpecialFunctions.Pow.Real
 import TauCeti.Probability.Distributions.Gaussian.Smooth
+import TauCeti.Probability.Distributions.Levy.Gaussian
 import TauCeti.Probability.LocalLimit.FirstHit
 import TauCeti.Probability.LocalLimit.RealLattice
 import TauCeti.Probability.RandomWalk.PassageTime
@@ -191,25 +191,6 @@ namespace TauCeti.Probability
 
 variable {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω} {ξ : ℕ → Ω → ℤ}
 
-/-- The Lévy density at `m / n²`, in terms of the standard normal density at `n / √m`. For `n = 0`
-or `m = 0` both sides are `0`. -/
-private theorem levyPDFReal_natCast_div_sq (n m : ℕ) :
-    levyPDFReal 0 1 (m / (n : ℝ) ^ 2) =
-      n ^ 3 / (m * √(m : ℝ)) * gaussianPDFReal 0 1 (n / √(m : ℝ)) := by
-  rcases eq_or_ne n 0 with rfl | hn
-  · simp
-  rcases eq_or_ne m 0 with rfl | hm
-  · simp
-  have hn' : (0 : ℝ) < n := by positivity
-  have hm' : (0 : ℝ) < m := by positivity
-  have hpow : ((m : ℝ) / (n : ℝ) ^ 2) ^ (-(3 / 2 : ℝ)) = n ^ 3 / (m * √(m : ℝ)) := by
-    rw [Real.rpow_neg (by positivity), Real.div_rpow hm'.le (by positivity), inv_div,
-      ← Real.rpow_natCast_mul hn'.le, Real.rpow_three_div_two_eq_mul_sqrt]
-    norm_num
-  rw [levyPDFReal_of_lt (by positivity), sub_zero, hpow, gaussianPDFReal_zero_one, div_pow,
-    Real.sq_sqrt hm'.le, one_div, Real.sqrt_inv]
-  field_simp
-
 /-- **Passage times of the simple random walk: the ratio form.** Let `Tₙ` be the first time at which
 the simple random walk is at the level `n`, and let `g` be the density of the Lévy law
 `levyMeasure 0 1`. Then, for every `r > 0`, `(n² / 2) · P(Tₙ = m) / g(m / n²) → 1` as `n → ∞`,
@@ -243,9 +224,11 @@ theorem IsSimpleRandomWalk.localLimit_hittingAfter_ratio (h : IsSimpleRandomWalk
       levyPDFReal 0 1 (m / (n : ℝ) ^ 2) =
         √(m : ℝ) / 2 * P.real {ω | ∑ i ∈ range m, ξ i ω = n} /
           gaussianPDFReal 0 1 (n / √(m : ℝ)) := by
-    rw [levyPDFReal_natCast_div_sq]
+    have hlevy := levyPDFReal_zero_inv_div_sq 1 m n.cast_nonneg
+    rw [NNReal.coe_one, inv_one] at hlevy
+    rw [hlevy]
     field_simp
-    rw [mul_comm _ (m : ℝ), hhit]
+    rw [Real.sq_sqrt m.cast_nonneg, mul_comm _ (m : ℝ), hhit]
   rw [hkey]
   exact hratio hwin
 

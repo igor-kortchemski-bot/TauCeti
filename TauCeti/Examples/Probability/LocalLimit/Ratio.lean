@@ -10,7 +10,8 @@ public import TauCeti.Probability.Distributions.Stable.Tails
 public import TauCeti.Probability.LocalLimit.Ratio
 import Mathlib.Analysis.Complex.ExponentialBounds
 import TauCeti.Analysis.Normed.Field.UniformRatio
-import TauCeti.Analysis.SpecialFunctions.Pow.Real
+import TauCeti.Probability.Distributions.Gaussian.Basic
+import TauCeti.Probability.Distributions.Levy.Gaussian
 import TauCeti.Probability.Distributions.Stable.Support
 import TauCeti.Probability.LocalLimit.Stable.PowerTail
 import TauCeti.Probability.RandomWalk.PassageTime
@@ -152,13 +153,11 @@ example (h : IsSimpleRandomWalk P ξ) :
     simpa [hn'.ne'] using h.measureReal_hittingAfter_natCast_eq_add_two_mul hn0.ne' 0
   have hg : levyPDFReal 0 1 (n / (n : ℝ) ^ 2) =
       (√(2 * Real.pi))⁻¹ * (n * √(n : ℝ)) * (Real.exp (1 / 2) ^ n)⁻¹ := by
-    have hx : (n : ℝ) / (n : ℝ) ^ 2 = (n : ℝ)⁻¹ := by field_simp
-    have hpow : (n : ℝ)⁻¹ ^ (-(3 / 2 : ℝ)) = n * √(n : ℝ) := by
-      rw [Real.rpow_neg_eq_inv_rpow, inv_inv, Real.rpow_three_div_two_eq_mul_sqrt]
-    rw [hx, levyPDFReal_of_lt (by positivity), sub_zero, hpow, one_div, Real.sqrt_inv,
-      ← Real.exp_natCast_mul, ← Real.exp_neg]
-    congr 2
-    field_simp
+    have hlevy := levyPDFReal_zero_inv_div_sq 1 n n.cast_nonneg
+    rw [NNReal.coe_one, inv_one, Real.div_sqrt] at hlevy
+    rw [hlevy, gaussianPDFReal_zero_one, Real.sq_sqrt hn'.le, ← Real.exp_natCast_mul,
+      ← Real.exp_neg, pow_succ, Real.sq_sqrt hn'.le]
+    ring_nf
   have hratio := (abs_le.1 (hn n rfl)).1
   have hsqrt : √(n : ℝ) ≤ n := Real.sqrt_le_self_iff.2 (.inr (by exact_mod_cast hn0))
   have hle : (n : ℝ) ^ 2 / 2 * (1 / 2 ^ n) / levyPDFReal 0 1 (n / (n : ℝ) ^ 2) ≤
