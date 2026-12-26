@@ -75,6 +75,8 @@ example : IsCadlag (fun t : ℝ≥0 ↦ if (1 : ℝ≥0) ≤ t then (1 : ℝ) el
       Function.leftLim (fun t : ℝ≥0 ↦ if (1 : ℝ≥0) ≤ t then (1 : ℝ) else 0) t ≤
         (fun t : ℝ≥0 ↦ if (1 : ℝ≥0) ≤ t then (1 : ℝ) else 0) t :=
     fun _ _ ↦ hmono.leftLim_le le_rfl
-  exact ⟨hf, hno, hf.forall_leftLim_le_iff_eventually.mp hno⟩
+  exact ⟨hf, hno, by
+    have h := (hf.forall_leftLim_le_iff_eventually (N := 1)).mp (by simpa using hno)
+    simpa using h⟩
 
 end TauCeti.Examples.CadlagNegativeJumps
