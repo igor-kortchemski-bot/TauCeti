@@ -1,0 +1,261 @@
+/-
+Copyright (c) 2026 The Tau Ceti contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: The Tau Ceti contributors
+-/
+module
+
+public import TauCeti.Probability.Process.SkorokhodSpace.FirstPassage
+public import TauCeti.Probability.Process.SkorokhodSpace.PathInf
+
+import TauCeti.Probability.Process.SkorokhodSpace.Extrema
+import TauCeti.Probability.Process.SkorokhodSpace.Map.Basic
+import TauCeti.Topology.Order.LeftRightLim
+
+/-!
+# First passage below a level, the running infimum and the reflected path
+
+For a real càdlàg path `x` on `ℝ≥0`, this file provides the pathwise functionals used for a Lévy
+process without negative jumps:
+
+* `TauCeti.Cadlag.negPath` is the negated path `t ↦ -x t`, J1-continuous and Borel with underlying
+  function `TauCeti.Cadlag.coe_negPath` (`TauCeti.Cadlag.continuous_negPath`,
+  `TauCeti.Cadlag.measurable_negPath`).
+* `TauCeti.Cadlag.firstPassageBelow a x` is the first time `x` passes strictly below the level
+  `-a`, the first-passage time `TauCeti.Cadlag.firstPassage` of the negated path.
+* `TauCeti.Cadlag.runningInf x t = inf_{s ≤ t} x s` is the running infimum of `x`, minus the
+  running supremum of the negated path, and equals the infimum `TauCeti.Cadlag.pathInf x 0 t` over
+  `[0, t]`. It is a càdlàg function of time (`TauCeti.Cadlag.isCadlag_runningInf`).
+* `TauCeti.Cadlag.reflected x t = x t - runningInf x t` is the path reflected at its running
+  infimum, the distance of `x` above its running minimum; it is càdlàg
+  (`TauCeti.Cadlag.isCadlag_reflected`), nonnegative, and vanishes at time `0`.
+
+The order characterizations `TauCeti.Cadlag.firstPassageBelow_lt_iff`,
+`TauCeti.Cadlag.le_runningInf_iff`, `TauCeti.Cadlag.runningInf_le` and
+`TauCeti.Cadlag.runningInf_lt_iff` describe these functions through the values of the path. They
+are jointly Borel measurable in the path and the time or level
+(`TauCeti.Cadlag.measurable_firstPassageBelow₂`, `TauCeti.Cadlag.measurable_runningInf₂`,
+`TauCeti.Cadlag.measurable_reflected₂`), as well as at each fixed level or time
+(`TauCeti.Cadlag.measurable_firstPassageBelow`, `TauCeti.Cadlag.measurable_runningInf`,
+`TauCeti.Cadlag.measurable_reflected`).
+
+## References
+
+* J. Bertoin, *Lévy Processes*, Cambridge University Press, 1996, Chapter VI, and §VII.1 (for the
+  dual process `-X`).
+* A. E. Kyprianou, *Fluctuations of Lévy Processes with Applications*, second edition, Springer,
+  2014, §8.1, pp. 231–232 (for the dual process `-X`).
+-/
+
+public section
+
+open Filter Function Set
+open scoped ENNReal NNReal Pointwise Topology
+
+namespace TauCeti.Cadlag
+
+section Definitions
+
+/-- The negated path `t ↦ -x t`. -/
+noncomputable def negPath (x : Cadlag ℝ) : Cadlag ℝ := map Neg.neg x
+
+/-- The first-passage time of `x` strictly below the level `-a`: the infimum of the times `t` at
+which `x t < -a`, and `∞` when there are none. It is `TauCeti.Cadlag.firstPassage a` of the
+negated path `TauCeti.Cadlag.negPath x`. -/
+noncomputable def firstPassageBelow (a : ℝ) (x : Cadlag ℝ) : ℝ≥0∞ :=
+  firstPassage a (negPath x)
+
+/-- The **running infimum** `I t = inf_{s ≤ t} x s` of a real càdlàg path `x`: minus the running
+supremum of the negated path. -/
+noncomputable def runningInf (x : Cadlag ℝ) (t : ℝ≥0) : ℝ :=
+  -(negPath x).runningSup t
+
+/-- The path `x` **reflected at its running infimum**, `t ↦ x t - runningInf x t`, the distance of
+`x` above its running minimum. -/
+noncomputable def reflected (x : Cadlag ℝ) (t : ℝ≥0) : ℝ :=
+  x t - runningInf x t
+
+end Definitions
+
+section NegPath
+
+/-- The underlying function of the negated path is `-x`. -/
+theorem coe_negPath (x : Cadlag ℝ) : ⇑(negPath x) = Neg.neg ∘ ⇑x :=
+  coe_map x continuous_neg
+
+/-- Negation is J1-continuous on the Skorokhod space. -/
+@[fun_prop] theorem continuous_negPath : Continuous negPath :=
+  continuous_neg.cadlagMap
+
+/-- Negation is Borel measurable on the Skorokhod space. -/
+theorem measurable_negPath : Measurable negPath :=
+  continuous_negPath.measurable
+
+/-- The negated path takes the value `-x t` at each time. -/
+@[simp] theorem negPath_apply (x : Cadlag ℝ) (t : ℝ≥0) : negPath x t = -x t :=
+  map_apply (f := Neg.neg) x continuous_neg t
+
+/-- Negating a path twice gives back the path. -/
+@[simp] theorem negPath_negPath (x : Cadlag ℝ) : negPath (negPath x) = x :=
+  Cadlag.ext fun t ↦ by simp only [negPath_apply, neg_neg]
+
+/-- The left limit of the negated path is the negated left limit. -/
+@[simp] theorem leftLim_negPath (x : Cadlag ℝ) (t : ℝ≥0) :
+    leftLim (negPath x) t = -leftLim x t := by
+  rw [coe_negPath x, ← Homeomorph.coe_neg]
+  exact Homeomorph.leftLim_comp (Homeomorph.neg ℝ) (⇑x) t
+
+end NegPath
+
+section FirstPassageBelow
+
+variable {x : Cadlag ℝ} {a : ℝ} {τ : ℝ≥0∞}
+
+/-- The first-passage time below `-a` is the first-passage time above `a` of the negated
+path. -/
+theorem firstPassageBelow_def (a : ℝ) (x : Cadlag ℝ) :
+    firstPassageBelow a x = firstPassage a (negPath x) := (rfl)
+
+/-- The first-passage time below `-a` is the hitting time of the open half-line `(-∞, -a)` from
+time `0`. -/
+theorem firstPassageBelow_eq_hittingAfter (a : ℝ) (x : Cadlag ℝ) :
+    firstPassageBelow a x = Function.hittingAfter (fun t ↦ x t) (Iio (-a)) 0 := by
+  rw [firstPassageBelow_def, firstPassage_def, coe_negPath x, Function.hittingAfter_comp,
+    Set.neg_preimage, Set.neg_Ioi]
+
+/-- The first-passage time below `-a` is before `τ` exactly when the path is strictly below `-a`
+at some time before `τ`. -/
+theorem firstPassageBelow_lt_iff :
+    firstPassageBelow a x < τ ↔ ∃ t : ℝ≥0, (t : ℝ≥0∞) < τ ∧ x t < -a := by
+  rw [firstPassageBelow_def, firstPassage_lt_iff]
+  exact exists_congr fun t ↦ and_congr_right fun _ ↦ by
+    rw [negPath_apply, lt_neg]
+
+/-- The first-passage time below `-a` is infinite exactly when the path stays at least `-a`. -/
+@[simp] theorem firstPassageBelow_eq_top_iff :
+    firstPassageBelow a x = ⊤ ↔ ∀ t : ℝ≥0, -a ≤ x t := by
+  rw [firstPassageBelow_def, firstPassage_eq_top_iff]
+  exact forall_congr' fun t ↦ by rw [negPath_apply, neg_le]
+
+end FirstPassageBelow
+
+section RunningInf
+
+variable (x : Cadlag ℝ) {s t : ℝ≥0} {a : ℝ}
+
+/-- The running infimum is minus the running supremum of the negated path. -/
+theorem runningInf_def (t : ℝ≥0) : runningInf x t = -(negPath x).runningSup t := (rfl)
+
+/-- The running infimum of a path is the infimum of the path over `[0, t]`. -/
+theorem runningInf_eq_pathInf : runningInf x t = x.pathInf 0 t := by
+  have himage : (negPath x) '' Iic t = -(x '' Icc 0 t) := by
+    rw [coe_negPath x, Set.image_comp, ← Set.image_neg_eq_neg]
+    congr 1
+    ext s
+    simp
+  have hsup : (negPath x).runningSup t = -(x.pathInf 0 t) := by
+    rw [runningSup_apply, himage, Real.sSup_neg, pathInf_def]
+  rw [runningInf_def, hsup, neg_neg]
+
+/-- A level is at most the running infimum at `t` exactly when the path is at least that level up
+to time `t`. -/
+theorem le_runningInf_iff : a ≤ runningInf x t ↔ ∀ s ≤ t, a ≤ x s := by
+  rw [runningInf_eq_pathInf, x.le_pathInf_iff zero_le]
+  exact ⟨fun h s hs ↦ h s zero_le hs, fun h s _ hs ↦ h s hs⟩
+
+/-- The running infimum at `t` is at most the value of the path at every time `s ≤ t`. -/
+theorem runningInf_le (hst : s ≤ t) : runningInf x t ≤ x s := by
+  rw [runningInf_eq_pathInf]
+  exact x.pathInf_le zero_le hst
+
+/-- The running infimum is strictly below a level at `t` exactly when the path is strictly below
+it at some time up to `t`. -/
+theorem runningInf_lt_iff : runningInf x t < a ↔ ∃ s ≤ t, x s < a := by
+  rw [runningInf_eq_pathInf, x.pathInf_lt_iff (s := 0) (t := t) zero_le]
+  simp only [zero_le, true_and]
+
+/-- The running infimum is nonincreasing. -/
+theorem antitone_runningInf : Antitone (runningInf x) := by
+  intro s t hst
+  rw [runningInf_eq_pathInf, runningInf_eq_pathInf]
+  exact x.antitoneOn_pathInf_right 0 (Set.mem_Ici.2 (zero_le : (0 : ℝ≥0) ≤ s))
+    (Set.mem_Ici.2 (zero_le : (0 : ℝ≥0) ≤ t)) hst
+
+/-- The running infimum is a càdlàg function of time. -/
+theorem isCadlag_runningInf : IsCadlag (runningInf x) := by
+  have hfun : runningInf x = fun t : ℝ≥0 ↦ -(negPath x).runningSup t := by
+    funext t
+    rw [runningInf_def]
+  rw [hfun]
+  simpa only [Pi.neg_def, Function.comp_def] using
+    (negPath x).runningSup.isCadlag.continuous_comp continuous_neg
+
+/-- The running infimum starts at the initial value of the path. -/
+@[simp] theorem runningInf_zero : runningInf x 0 = x 0 := by
+  rw [runningInf_eq_pathInf]
+  exact x.pathInf_self 0
+
+/-- The reflected path at time `t` is the value of the path minus its running infimum. -/
+theorem reflected_apply (t : ℝ≥0) : reflected x t = x t - runningInf x t := (rfl)
+
+/-- The reflected path is nonnegative. -/
+theorem reflected_nonneg (t : ℝ≥0) : 0 ≤ reflected x t := by
+  rw [reflected_apply]
+  exact sub_nonneg.2 (x.runningInf_le le_rfl)
+
+/-- The reflected path is a càdlàg function of time. -/
+theorem isCadlag_reflected : IsCadlag (reflected x) := by
+  have hfun : reflected x = fun t : ℝ≥0 ↦ x t - runningInf x t := by
+    funext t
+    rw [reflected_apply]
+  rw [hfun]
+  simpa only [Pi.sub_def] using x.isCadlag.sub x.isCadlag_runningInf
+
+/-- The reflected path vanishes at time `0`. -/
+@[simp] theorem reflected_zero : reflected x 0 = 0 := by
+  rw [reflected_apply, runningInf_zero, sub_self]
+
+end RunningInf
+
+section Measurability
+
+/-- The first-passage time below a level is jointly Borel in the level and the path. -/
+theorem measurable_firstPassageBelow₂ :
+    Measurable fun p : ℝ × Cadlag ℝ ↦ firstPassageBelow p.1 p.2 := by
+  have hpair : Measurable fun p : ℝ × Cadlag ℝ ↦ (p.1, negPath p.2) :=
+    measurable_fst.prodMk (measurable_negPath.comp measurable_snd)
+  simpa only [Function.comp_def, firstPassageBelow_def] using
+    measurable_firstPassage₂.comp hpair
+
+/-- The running infimum is jointly Borel in the path and the time. -/
+theorem measurable_runningInf₂ :
+    Measurable fun p : Cadlag ℝ × ℝ≥0 ↦ runningInf p.1 p.2 := by
+  have hrun : Measurable fun p : Cadlag ℝ × ℝ≥0 ↦ (negPath p.1).runningSup p.2 :=
+    measurable_eval₂.comp ((continuous_runningSup.measurable.comp
+      (measurable_negPath.comp measurable_fst)).prodMk measurable_snd)
+  simpa only [runningInf_def, Pi.neg_def] using hrun.neg
+
+/-- The reflected path is jointly Borel in the path and the time. -/
+theorem measurable_reflected₂ :
+    Measurable fun p : Cadlag ℝ × ℝ≥0 ↦ reflected p.1 p.2 := by
+  have hsub : Measurable fun p : Cadlag ℝ × ℝ≥0 ↦ p.1 p.2 - runningInf p.1 p.2 :=
+    measurable_sub.comp (measurable_eval₂.prodMk measurable_runningInf₂)
+  simpa only [Function.comp_def, reflected_apply] using hsub
+
+/-- The first-passage time below a fixed level is Borel measurable on the Skorokhod space. -/
+theorem measurable_firstPassageBelow (a : ℝ) : Measurable (firstPassageBelow a) :=
+  measurable_firstPassageBelow₂.comp (measurable_const.prodMk measurable_id)
+
+/-- The running infimum at a fixed time is Borel measurable on the Skorokhod space. -/
+theorem measurable_runningInf (t : ℝ≥0) :
+    Measurable fun x : Cadlag ℝ ↦ runningInf x t :=
+  measurable_runningInf₂.comp (measurable_id.prodMk measurable_const)
+
+/-- The reflected path at a fixed time is Borel measurable on the Skorokhod space. -/
+theorem measurable_reflected (t : ℝ≥0) :
+    Measurable fun x : Cadlag ℝ ↦ reflected x t :=
+  measurable_reflected₂.comp (measurable_id.prodMk measurable_const)
+
+end Measurability
+
+end TauCeti.Cadlag
