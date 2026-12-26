@@ -442,7 +442,7 @@ theorem hasLaw_eval (he : IsNormalizedExcursion e P) {s : I} (h0 : 0 < s) (h1 : 
   rw [withDensity_excursionDensity_fin_one] at h
   have h' := (MeasurableEquiv.map_apply_eq_iff_map_symm_apply_eq _).2 h
   rw [AEMeasurable.map_map_of_aemeasurable (MeasurableEquiv.measurable _).aemeasurable hm] at h'
-  exact ⟨aemeasurable_pi_iff.1 hm 0, h'⟩
+  exact ⟨aemeasurable_pi_iff.1 hm 0, by simpa [Function.comp_def] using h'⟩
 
 /-- A normalized excursion lives on a probability space, since its one-time marginals are
 probability measures. No measurability of `e` is needed. -/
