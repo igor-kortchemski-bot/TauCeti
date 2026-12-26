@@ -126,6 +126,11 @@ def transportEquiv : CombinatorialMap D ≃ CombinatorialMap D' where
 @[simp]
 theorem transportEquiv_apply : transportEquiv e M = M.transport e := (rfl)
 
+/-- The inverse of `transportEquiv` sends a map to its transport along `e.symm`. -/
+@[simp]
+theorem transportEquiv_symm_apply (M : CombinatorialMap D') :
+    (transportEquiv e).symm M = M.transport e.symm := (rfl)
+
 /-! ### The cells of the transported map -/
 
 /-- Two darts start at the same vertex of the transported map iff their preimages start at the

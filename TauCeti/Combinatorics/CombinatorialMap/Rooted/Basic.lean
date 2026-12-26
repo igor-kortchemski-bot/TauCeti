@@ -86,6 +86,26 @@ other. -/
 private def rootedSetoid (P : CombinatorialMap D → Prop) (r : D) : Setoid {M // P M} :=
   (MulAction.orbitRel (MulAction.stabilizer (Perm D) r) (CombinatorialMap D)).comap Subtype.val
 
+/-- Two maps with property `P` are related in `rootedSetoid` iff a relabelling fixing the root
+carries one to the other. -/
+private theorem rootedSetoid_iff {M M' : {M // P M}} :
+    rootedSetoid P r M M' ↔ ∃ τ : Perm D, τ r = r ∧ τ • M.val = M'.val := by
+  rw [rootedSetoid, Setoid.comap_rel, MulAction.orbitRel_apply, MulAction.mem_orbit_iff]
+  constructor
+  · rintro ⟨a, ha⟩
+    have ha' : (a : Perm D) • M'.val = M.val := by simpa [Subgroup.smul_def] using ha
+    have hr : (a : Perm D) r = r := Perm.mem_stabilizer_iff.1 a.property
+    refine ⟨(a : Perm D)⁻¹, Perm.inv_eq_iff_eq.2 hr.symm, ?_⟩
+    have h : M'.val = (a : Perm D)⁻¹ • M.val := by
+      rw [← ha', inv_smul_smul]
+    exact h.symm
+  · rintro ⟨τ, hr, hτ⟩
+    have hr' : (τ⁻¹ : Perm D) r = r := Perm.inv_eq_iff_eq.2 hr.symm
+    refine ⟨⟨τ⁻¹, Perm.mem_stabilizer_iff.2 hr'⟩, ?_⟩
+    rw [Subgroup.smul_def]
+    change (τ⁻¹ : Perm D) • M'.val = M.val
+    rw [← hτ, inv_smul_smul]
+
 /-- Transport along `e` gives an equivalence between the subtypes of maps satisfying `P` and
 `P'`. -/
 private def subtypeTransportEquiv {D' : Type*} {P' : CombinatorialMap D' → Prop}
@@ -99,9 +119,9 @@ private def subtypeTransportEquiv {D' : Type*} {P' : CombinatorialMap D' → Pro
 private theorem subtypeTransportEquiv_apply_val {D' : Type*} {P' : CombinatorialMap D' → Prop}
     (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e)) (M : {M // P M}) :
     (subtypeTransportEquiv e h M).val = M.val.transport e := by
-  calc (subtypeTransportEquiv e h M).val
-      = (transportEquiv e) M.val := congrArg Subtype.val (Equiv.subtypeEquiv_apply _ _ M)
-    _ = M.val.transport e := transportEquiv_apply (M := M.val) (e := e)
+  unfold subtypeTransportEquiv
+  rw [Equiv.subtypeEquiv_apply]
+  exact transportEquiv_apply (M := M.val) (e := e)
 
 /-- `subtypeTransportEquiv` sends a map to its transport along `e`. -/
 private theorem subtypeTransportEquiv_apply {D' : Type*} {P' : CombinatorialMap D' → Prop}
@@ -122,10 +142,8 @@ def mk (r : D) (M : {M // P M}) : RootedClass P r := Quotient.mk _ M
 /-- Two maps have the same rooted class iff a relabelling that fixes the root carries the first to
 the second. -/
 theorem mk_eq_mk_iff {M M' : {M // P M}} :
-    mk r M = mk r M' ↔ ∃ τ : Perm D, τ r = r ∧ τ • M.val = M'.val := by
-  refine eq_comm.trans (Quotient.eq.trans ?_)
-  rw [rootedSetoid, Setoid.comap_rel, MulAction.orbitRel_apply, MulAction.mem_orbit_iff]
-  simp [Subgroup.smul_def]
+    mk r M = mk r M' ↔ ∃ τ : Perm D, τ r = r ∧ τ • M.val = M'.val :=
+  Quotient.eq.trans rootedSetoid_iff
 
 /-- Every rooted class is the class of a map. -/
 theorem mk_surjective : Surjective (mk r : {M // P M} → RootedClass P r) :=
@@ -207,13 +225,8 @@ with property `P'` on `D'`, rooted at `e r`, whenever `P M ↔ P' (M.transport e
 def transportEquiv (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e)) (r : D) :
     RootedClass P r ≃ RootedClass P' (e r) :=
   Quotient.congr (subtypeTransportEquiv e h) fun M M' ↦ by
-    have hleft : rootedSetoid P r M M' ↔ mk r M = mk r M' := Quotient.eq.symm
-    have hright : rootedSetoid P' (e r) (subtypeTransportEquiv e h M)
-        (subtypeTransportEquiv e h M') ↔
-        mk (e r) (subtypeTransportEquiv e h M) =
-          mk (e r) (subtypeTransportEquiv e h M') := Quotient.eq.symm
-    rw [hleft, hright, mk_eq_mk_iff, mk_eq_mk_iff]
-    simp only [subtypeTransportEquiv_apply_val]
+    rw [rootedSetoid_iff, rootedSetoid_iff, subtypeTransportEquiv_apply_val,
+      subtypeTransportEquiv_apply_val]
     refine e.permCongr.exists_congr fun τ ↦ ?_
     exact permCongr_and_transport_iff e r τ
 
@@ -223,8 +236,12 @@ theorem transportEquiv_mk (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e))
     (M : {M // P M}) :
     transportEquiv e h r (mk r M) = mk (e r) ⟨M.val.transport e, (h M.val).1 M.property⟩ := by
   unfold transportEquiv
-  exact (Quotient.congr_mk (subtypeTransportEquiv e h) _ M).trans
-    (congrArg (RootedClass.mk (e r)) (subtypeTransportEquiv_apply e h M))
+  rw [show mk r M = Quotient.mk (rootedSetoid P r) M from rfl]
+  refine (Quotient.congr_mk (subtypeTransportEquiv e h) _ M).trans ?_
+  change Quotient.mk (rootedSetoid P' (e r)) (subtypeTransportEquiv e h M) =
+    Quotient.mk (rootedSetoid P' (e r))
+      ⟨M.val.transport e, (h M.val).1 M.property⟩
+  rw [subtypeTransportEquiv_apply]
 
 /-- The inverse transport of a rooted class is the rooted class of the inverse transported map. -/
 @[simp]
@@ -269,6 +286,14 @@ private def pointedRootedSetoid (P : CombinatorialMap D → Prop) (r : D) :
         refine ⟨τ' * τ, by simp [hr, hr'], mul_smul τ' τ M, Eq.trans ?_ hp'⟩
         simpa using hp }
 
+/-- Two pointed maps are related in `pointedRootedSetoid` iff a relabelling fixing the root
+carries the first map to the second and the first marked vertex to the second. -/
+private theorem pointedRootedSetoid_iff {M M' : {M // P M}} {p p' : D} :
+    pointedRootedSetoid P r (M, p) (M', p') ↔
+      ∃ τ : Perm D, τ r = r ∧ τ • M.val = M'.val ∧
+        M'.val.vertexOf (τ p) = M'.val.vertexOf p' :=
+  Iff.rfl
+
 /-- The *pointed rooted classes* of maps with property `P`: the pairs of a map on `D` with property
 `P`, rooted at `r`, and a dart that marks its vertex, up to the relabellings that fix the root `r`
 and carry the marked vertex to the marked vertex. -/
@@ -285,7 +310,7 @@ carries the first map to the second and the first marked vertex to the second. -
 theorem mk_eq_mk_iff {M M' : {M // P M}} {p p' : D} :
     mk r M p = mk r M' p' ↔
       ∃ τ : Perm D, τ r = r ∧ τ • M.val = M'.val ∧ M'.val.vertexOf (τ p) = M'.val.vertexOf p' :=
-  Quotient.eq
+  Quotient.eq.trans pointedRootedSetoid_iff
 
 /-- Two darts of the same vertex mark the same pointed rooted class. -/
 theorem mk_eq_mk_of_vertexOf_eq {M : {M // P M}} {p p' : D}
@@ -372,16 +397,9 @@ def transportEquiv (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e)) (r : D
   Quotient.congr ((subtypeTransportEquiv e h).prodCongr e) fun x y ↦ by
     rcases x with ⟨M, p⟩
     rcases y with ⟨M', p'⟩
-    have hleft : pointedRootedSetoid P r (M, p) (M', p') ↔ mk r M p = mk r M' p' :=
-      Quotient.eq.symm
-    have hright : pointedRootedSetoid P' (e r)
-        ((subtypeTransportEquiv e h).prodCongr e (M, p))
-        ((subtypeTransportEquiv e h).prodCongr e (M', p')) ↔
-        mk (e r) (subtypeTransportEquiv e h M) (e p) =
-          mk (e r) (subtypeTransportEquiv e h M') (e p') :=
-      Quotient.eq.symm
-    rw [hleft, hright, mk_eq_mk_iff, mk_eq_mk_iff]
-    rw [subtypeTransportEquiv_apply_val e h M, subtypeTransportEquiv_apply_val e h M']
+    simp only [Equiv.prodCongr_apply, Prod.map_apply]
+    rw [pointedRootedSetoid_iff, pointedRootedSetoid_iff, subtypeTransportEquiv_apply_val,
+      subtypeTransportEquiv_apply_val]
     refine e.permCongr.exists_congr fun τ ↦ ?_
     rw [← and_assoc (a := τ r = r),
       ← and_assoc (a := e.permCongr τ (e r) = e r)]
@@ -395,12 +413,16 @@ theorem transportEquiv_mk (e : D ≃ D') (h : ∀ M, P M ↔ P' (M.transport e))
     transportEquiv e h r (mk r M p) =
       mk (e r) ⟨M.val.transport e, (h M.val).1 M.property⟩ (e p) := by
   unfold transportEquiv
+  rw [show mk r M p = Quotient.mk (pointedRootedSetoid P r) (M, p) from rfl]
   refine (Quotient.congr_mk ((subtypeTransportEquiv e h).prodCongr e) _ (M, p)).trans ?_
+  change Quotient.mk (pointedRootedSetoid P' (e r))
+      (((subtypeTransportEquiv e h).prodCongr e) (M, p)) =
+    Quotient.mk (pointedRootedSetoid P' (e r))
+      (⟨M.val.transport e, (h M.val).1 M.property⟩, e p)
   have hp : ((subtypeTransportEquiv e h).prodCongr e) (M, p) =
       (⟨M.val.transport e, (h M.val).1 M.property⟩, e p) := by
-    simp [Equiv.prodCongr_apply, subtypeTransportEquiv_apply]
+    rw [Equiv.prodCongr_apply, Prod.map_apply, subtypeTransportEquiv_apply]
   rw [hp]
-  rfl
 
 /-- The inverse transport of a pointed rooted class is the pointed rooted class of the inverse
 transported map, pointed at the inverse transported dart. -/
