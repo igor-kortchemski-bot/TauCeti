@@ -13,8 +13,6 @@ import Mathlib.Tactic.GCongr
 import Mathlib.Tactic.Ring
 import Mathlib.Topology.UniformSpace.HeineCantor
 import Mathlib.Topology.Order.AtTopBotIxx
-import TauCeti.Order.Interval.Set.Subdivision
-import TauCeti.Topology.Instances.NNReal
 import TauCeti.Topology.MetricSpace.Pseudo.Constructions
 import TauCeti.Topology.Order.GridCell
 
@@ -33,6 +31,11 @@ The floor-grid index is below `(m + 1)²` exactly before the same horizon.
 
 The distance between consecutive grid points `(i + 1) / n` and `i / n` is `1 / n`
 (`NNReal.dist_add_one_div_div`).
+
+The uniform grids `i / n`, `i ≤ N * n`, of `[0, N]` are fine
+(`NNReal.eventually_exists_le_div_mem`): this is the fineness hypothesis `hfine` of
+`TauCeti.exists_forall_eventually_mem_Ioc` and its companions in `TauCeti.Topology.Order.GridCell`
+instantiated at uniform grids.
 
 For every `t ∈ (0, N]`, there is a sequence of grid indices that are eventually below `N * n`,
 such that `i n / n` approaches `t` from below and `(i n + 1) / n` approaches `t` from above, with
@@ -150,8 +153,12 @@ theorem dist_add_one_div_div (i n : ℕ) :
   push_cast
   rw [h, abs_of_nonneg (inv_nonneg.2 (Nat.cast_nonneg n))]
 
-/-- The uniform grids `i / n` on `[0, N]` become fine as `n → ∞`. -/
-private theorem uniformGrid_fine (N : ℕ) :
+/-- The uniform grids `i / n`, `i ≤ N * n`, of `[0, N]` become fine as `n → ∞`: every right
+neighbourhood within `[0, N]` of a point `s` eventually contains a grid point at or after `s`.
+This supplies the fineness hypothesis `hfine` of `TauCeti.exists_forall_eventually_mem_Ioc` and
+its companions in `TauCeti.Topology.Order.GridCell` for the uniform grids, with `u n i = i / n`,
+`N n = N * n` and `J = Icc 0 N`. -/
+theorem eventually_exists_le_div_mem (N : ℕ) :
     ∀ s ∈ Icc (0 : ℝ≥0) (N : ℝ≥0), ∀ U ∈ 𝓝[Icc (0 : ℝ≥0) (N : ℝ≥0) ∩ Ici s] s,
       ∀ᶠ n : ℕ in atTop,
         ∃ i ≤ N * n, s ≤ (i : ℝ≥0) / (n : ℝ≥0) ∧ (i : ℝ≥0) / (n : ℝ≥0) ∈ U := by
@@ -189,7 +196,7 @@ theorem exists_tendsto_grid_div {t : ℝ≥0} (ht0 : 0 < t) {N : ℕ} (htN : t �
   have huJ : ∀ n, ∀ i ≤ M n, u n i ∈ Icc (0 : ℝ≥0) (N : ℝ≥0) := by
     intro n i hi
     exact ⟨by positivity, NNReal.div_le_of_le_mul (by exact_mod_cast hi)⟩
-  have hfine := uniformGrid_fine N
+  have hfine := eventually_exists_le_div_mem N
   obtain ⟨j, hj⟩ := TauCeti.exists_forall_eventually_mem_Ioc
     (J := Icc (0 : ℝ≥0) (N : ℝ≥0)) (S := {t}) (r := 0) (u := u) (N := M)
     (show (0 : ℝ≥0) ∈ Icc (0 : ℝ≥0) (N : ℝ≥0) from ⟨le_rfl, zero_le⟩)
