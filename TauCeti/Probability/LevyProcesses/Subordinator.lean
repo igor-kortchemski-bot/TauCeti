@@ -84,13 +84,6 @@ variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} {X : ℝ≥0 �
 
 namespace TauCeti
 
-/-- The compensated drift scales linearly under `t • T`. -/
-private lemma smul_drift_sub_integral (t : ℝ≥0) (T : LevyTriplet) :
-    (t • T).drift - ∫ x in Ioc 0 1, x ∂(t • T).levyMeasure =
-      t * (T.drift - ∫ x in Ioc 0 1, x ∂T.levyMeasure) := by
-  rw [LevyTriplet.smul_drift, LevyTriplet.smul_levyMeasure, Measure.restrict_smul,
-    integral_smul_nnreal_measure, NNReal.smul_def, smul_eq_mul, ← mul_sub]
-
 /-- Under the four subordinator conditions on the triplet `T` of the law of `X 1`, the law of
 `X t`, whose triplet is `t • T`, does not charge `(-∞, 0)`. -/
 theorem IsLevyProcessInLaw.map_eval_Iio_zero_eq_zero (hX : IsLevyProcessInLaw X P)
@@ -104,7 +97,7 @@ theorem IsLevyProcessInLaw.map_eval_Iio_zero_eq_zero (hX : IsLevyProcessInLaw X 
     exact Measure.ae_smul_measure hν t
   · rw [LevyTriplet.smul_levyMeasure]
     exact hint.smul_measure_nnreal
-  · rw [smul_drift_sub_integral]
+  · rw [LevyTriplet.smul_drift_sub_integral]
     exact mul_nonneg t.coe_nonneg hb
 
 /-- Under the four subordinator conditions on the triplet `(b, σ², ν)` of the law of `X 1`
@@ -185,7 +178,7 @@ theorem IsLevyProcessInLaw.forall_ae_le_iff_map_eval_Iio_zero_eq_zero
       have hint' : Integrable (fun x ↦ min 1 x) ((t : ℝ≥0∞) • T.levyMeasure) := by
         simpa using hint
       exact (integrable_smul_measure ht0 htinf).1 hint'
-    · rw [smul_drift_sub_integral] at hb
+    · rw [LevyTriplet.smul_drift_sub_integral] at hb
       exact (mul_nonneg_iff_of_pos_left htpos).1 hb
 
 /-- **Subordinators, by the sign of one value.** Almost every path of a Lévy process is
